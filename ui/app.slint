@@ -1,0 +1,2399 @@
+import "fonts/GoogleSansFlex-UI.ttf";
+import { Button, LineEdit, ListView, Palette, ScrollView } from "std-widgets.slint";
+
+export struct MailRow {
+    id: int,
+    sender: string,
+    subject: string,
+    preview: string,
+    time: string,
+    unread: bool,
+    archived: bool,
+    starred: bool,
+}
+
+export struct WorkspaceTab {
+    key: int,
+    name: string,
+    badge: string,
+    work: bool,
+    photo: image,
+}
+
+export struct SettingsAccountSummary {
+    key: int,
+    name: string,
+    email: string,
+    photo: image,
+}
+
+export enum NotificationSound { no-notification, system-default, chime, pop, ripple, no-sound }
+
+export struct AccountDetailsView {
+    email: string,
+    google-name: string,
+    last-sync: string,
+    status: string,
+    error: string,
+    syncing: bool,
+    busy: bool,
+    notification-sound: NotificationSound,
+}
+
+export struct GmailFolder {
+    id: string,
+    name: string,
+    icon: int,
+    custom: bool,
+    unread: int,
+}
+
+export struct DraftFile {
+    name: string,
+    size: string,
+}
+
+export enum ComposeMode { fresh, reply, reply-all, forward }
+export enum ThreadMode { last, all, collapsed }
+export enum SnoozeTime { five-minutes, fifteen-minutes, thirty-minutes, one-hour, two-hours, tomorrow, custom }
+
+export enum SwipeAction { read-status, archive, star, trash, disabled }
+export enum SyncInterval { thirty-seconds, one-minute, two-minutes, five-minutes, ten-minutes, fifteen-minutes }
+
+export enum UndoSendDelay { five-seconds, ten-seconds, fifteen-seconds, twenty-seconds, thirty-seconds }
+
+global NotificationSoundChoices {
+    out property <[string]> labels: ["System default", "Chime", "Pop", "Ripple", "No sound", "No notification"];
+    out property <[NotificationSound]> sounds: [NotificationSound.system-default, NotificationSound.chime,
+        NotificationSound.pop, NotificationSound.ripple, NotificationSound.no-sound, NotificationSound.no-notification];
+    public pure function index(sound: NotificationSound) -> int {
+        return sound == NotificationSound.system-default ? 0 : sound == NotificationSound.chime ? 1
+            : sound == NotificationSound.pop ? 2 : sound == NotificationSound.ripple ? 3
+            : sound == NotificationSound.no-sound ? 4 : 5;
+    }
+}
+
+global UndoSendChoices {
+    out property <[string]> labels: ["5 seconds", "10 seconds", "15 seconds", "20 seconds", "30 seconds"];
+    out property <[UndoSendDelay]> delays: [UndoSendDelay.five-seconds, UndoSendDelay.ten-seconds,
+        UndoSendDelay.fifteen-seconds, UndoSendDelay.twenty-seconds, UndoSendDelay.thirty-seconds];
+    public pure function index(delay: UndoSendDelay) -> int {
+        return delay == UndoSendDelay.five-seconds ? 0 : delay == UndoSendDelay.ten-seconds ? 1
+            : delay == UndoSendDelay.fifteen-seconds ? 2 : delay == UndoSendDelay.twenty-seconds ? 3 : 4;
+    }
+}
+
+global SyncChoices {
+    out property <[string]> labels: ["30 seconds", "1 minute", "2 minutes", "5 minutes", "10 minutes", "15 minutes"];
+    out property <[SyncInterval]> intervals: [SyncInterval.thirty-seconds, SyncInterval.one-minute, SyncInterval.two-minutes,
+        SyncInterval.five-minutes, SyncInterval.ten-minutes, SyncInterval.fifteen-minutes];
+    public pure function index(interval: SyncInterval) -> int {
+        return interval == SyncInterval.thirty-seconds ? 0 : interval == SyncInterval.one-minute ? 1
+            : interval == SyncInterval.two-minutes ? 2 : interval == SyncInterval.five-minutes ? 3
+            : interval == SyncInterval.ten-minutes ? 4 : 5;
+    }
+}
+
+global SwipeChoices {
+    out property <[string]> labels: ["Mark read or unread", "Archive or move to Inbox", "Star or unstar", "Move to Trash or restore", "None"];
+    out property <[SwipeAction]> actions: [SwipeAction.read-status, SwipeAction.archive, SwipeAction.star, SwipeAction.trash, SwipeAction.disabled];
+    public pure function index(action: SwipeAction) -> int {
+        return action == SwipeAction.read-status ? 0 : action == SwipeAction.archive ? 1
+            : action == SwipeAction.star ? 2 : action == SwipeAction.trash ? 3 : 4;
+    }
+}
+
+export struct ReaderActions {
+    can-change-sender-block: bool,
+    can-snooze: bool,
+    snoozed: bool,
+    unread: bool,
+    starred: bool,
+    folder: int,
+    labels: int,
+}
+
+global Theme {
+    in property <bool> dark: false;
+    in property <int> accent-index: 8;
+    out property <[string]> accent-names: ["Red", "Orange", "Yellow", "Green", "Blue", "Indigo", "Purple", "Pink", "Black"];
+    out property <[color]> accent-swatches: [#ce3f48, #da671f, #e3b930, #368850, #3775cb, #5659bd, #8254c3, #c54c86, #19191c];
+    out property <color> surface: dark ? #242032 : #ffffff;
+    out property <color> chrome: (dark ? #2b2b31 : #f5f5f7).mix(dark ? accent : accent-swatches[accent-index], dark ? 0.86 : 0.88);
+    out property <color> sidebar: dark ? #2b2539 : #f7f5fa;
+    out property <color> line: dark ? #463d57 : #e4deec;
+    out property <color> ink: dark ? #f1ecfb : #252039;
+    out property <color> muted: dark ? #b7afca : #625c74;
+    out property <color> accent: dark
+        ? [#ff9ba0, #ffb07e, #ffe083, #9cdda9, #a4c7ff, #b5baff, #c8aaff, #faa9d0, #f0f0f3][accent-index]
+        : [#a22530, #963d08, #735301, #22643a, #24569f, #43439a, #6039aa, #972d59, #19191c][accent-index];
+    out property <color> accent-fill: [#aa2d38, #a5480d, #8a6800, #277041, #285dad, #4c50a6, #613caf, #a33c67, #19191c][accent-index];
+    out property <color> accent-foreground: white;
+    out property <color> accent-hover: accent-fill.darker(0.13);
+    out property <color> hover-tint: surface.mix(dark ? accent : accent-swatches[accent-index], dark ? 0.88 : 0.94);
+    out property <color> wash: surface.mix(dark ? accent : accent-swatches[accent-index], dark ? 0.79 : 0.86);
+    out property <color> badge: surface.mix(dark ? accent : accent-swatches[accent-index], dark ? 0.71 : 0.77);
+    out property <color> composer-surface: dark ? #232327 : #ffffff;
+    out property <color> composer-line: composer-surface.mix(accent, 0.83);
+    out property <color> composer-hover: composer-surface.mix(accent, dark ? 0.78 : 0.86);
+    out property <color> composer-ink: dark ? #f0f0f3 : #25252a;
+    out property <color> composer-muted: dark ? #b7b7c0 : #606068;
+    out property <color> work: dark ? #30534b : #d8ece6;
+    out property <color> danger: dark ? #ff9da8 : #ad293a;
+    out property <color> danger-line: dark ? #704455 : #ecc4ca;
+    out property <color> danger-wash: dark ? #4c2a39 : #fce9ec;
+}
+
+global ReaderHint {
+    in-out property <string> text;
+    in-out property <length> center;
+    in-out property <length> top;
+    in-out property <bool> shown;
+}
+
+component Action inherits Rectangle {
+    in property <string> label;
+    in property <image> icon;
+    in property <bool> primary: false;
+    in property <bool> active: false;
+    in property <bool> fill-when-active: true;
+    in property <bool> centered: false;
+    in property <bool> enabled: true;
+    in property <bool> outlined: false;
+    in property <bool> destructive: false;
+    in property <bool> context-enabled: false;
+    in property <brush> idle-background: outlined ? Theme.surface : transparent;
+    in property <color> outline-color: Theme.line;
+    in property <color> text-color: Theme.ink;
+    in property <color> muted-color: Theme.muted;
+    in property <color> hover-color: Theme.wash;
+    out property <bool> hovered: enabled && pointer.has-hover;
+    private property <bool> highlighted: hovered || (enabled && keys.has-focus);
+    callback activated;
+    callback context-menu(float, float);
+    height: 32px;
+    border-radius: 7px;
+    border-width: outlined || (!fill-when-active && enabled && keys.has-focus) ? 1px : 0px;
+    border-color: !enabled ? outline-color : primary ? Theme.accent-fill : destructive ? Theme.danger-line : outline-color;
+    background: outlined && !enabled ? (primary ? hover-color : idle-background)
+        : primary ? (highlighted ? Theme.accent-hover : Theme.accent-fill)
+        : hovered || (fill-when-active && (active || highlighted)) ? (destructive ? Theme.danger-wash : hover-color)
+        : idle-background;
+    accessible-role: button;
+    accessible-label: label;
+    accessible-enabled: enabled;
+    accessible-action-default => { if root.enabled { root.activated(); } }
+    private property <color> foreground: !enabled ? muted-color.with-alpha(0.55) : primary ? Theme.accent-foreground : destructive ? Theme.danger : active ? Theme.accent : text-color;
+    HorizontalLayout {
+        padding-left: root.centered ? 0px : 9px;
+        padding-right: root.centered ? 0px : 9px;
+        spacing: 7px;
+        alignment: root.centered ? center : start;
+        if root.icon.width > 0 : Image {
+            source: root.icon; colorize: root.foreground;
+            width: 16px; height: 16px; y: (root.height - self.height) / 2;
+        }
+        if root.label != "" : Text {
+            text: root.label; font-size: 13px; color: root.foreground;
+            font-weight: root.primary || root.active ? 650 : 450;
+            vertical-alignment: center; overflow: elide;
+        }
+    }
+    keys := FocusScope {
+        enabled: root.enabled;
+        key-pressed(event) => {
+            if event.text == Key.Return || event.text == " " { root.activated(); return accept; }
+            return reject;
+        }
+    }
+    pointer := TouchArea {
+        enabled: root.enabled;
+        private property <bool> control-click;
+        clicked => {
+            if !self.control-click { keys.focus(); root.activated(); }
+        }
+        pointer-event(event) => {
+            if event.kind == PointerEventKind.down {
+                self.control-click = root.context-enabled && event.button == PointerEventButton.left && event.modifiers.control;
+            }
+            if event.kind == PointerEventKind.up {
+                if root.context-enabled && (event.button == PointerEventButton.right || self.control-click) {
+                    root.context-menu((self.absolute-position.x + self.mouse-x) / 1px, (self.absolute-position.y + self.mouse-y) / 1px);
+                }
+                self.control-click = false;
+            }
+            if event.kind == PointerEventKind.cancel { self.control-click = false; }
+        }
+    }
+}
+
+component CountBadge inherits Rectangle {
+    in property <string> value;
+    width: value == "999+" ? 34px : 27px;
+    height: 19px;
+    border-radius: 6px;
+    background: Theme.accent-fill.darker(0.14);
+    Text { text: root.value; color: Theme.accent-foreground; font-size: 10px; font-weight: 700; horizontal-alignment: center; vertical-alignment: center; }
+}
+
+component ReaderButton inherits Action {
+    in property <string> description;
+    centered: true;
+    accessible-label: description;
+    horizontal-stretch: 1;
+    private property <length> center: self.absolute-position.x + self.width / 2;
+    changed hovered => {
+        if root.hovered {
+            ReaderHint.text = root.description;
+            ReaderHint.center = root.center;
+            ReaderHint.top = root.absolute-position.y;
+            ReaderHint.shown = false;
+        } else if ReaderHint.center == root.center {
+            ReaderHint.text = "";
+            ReaderHint.shown = false;
+        }
+    }
+    changed description => {
+        if root.hovered && ReaderHint.center == root.center {
+            ReaderHint.text = root.description;
+        }
+    }
+}
+
+component TabChip inherits Rectangle {
+    in property <WorkspaceTab> data;
+    in property <bool> selected;
+    in property <bool> close-enabled: true;
+    private property <bool> closable: root.data.key == 2 || root.data.key == 3 || root.data.key < -1;
+    callback chosen;
+    callback closed;
+    height: 43px;
+    Path {
+        x: 0px; y: 0px; width: parent.width; height: parent.height;
+        private property <float> w: self.width / 1px;
+        viewbox-width: self.w;
+        viewbox-height: 43;
+        fill: root.selected ? Theme.surface : hit.has-hover ? Theme.wash : transparent;
+        commands: "M 0 43 Q 9 43 9 33 L 9 12 Q 9 0 21 0 L \{self.w - 21} 0 Q \{self.w - 9} 0 \{self.w - 9} 12 L \{self.w - 9} 33 Q \{self.w - 9} 43 \{self.w} 43 Z";
+    }
+    Rectangle { visible: !root.selected && !hit.has-hover; x: parent.width - 1px; y: 11px; width: 1px; height: 21px; background: Theme.line; }
+    if root.data.key >= 0 && root.data.key < 2 : Rectangle {
+        x: 17px; y: (parent.height - self.height) / 2; width: 23px; height: 23px;
+        background: root.data.work ? Theme.work : Theme.badge; border-radius: 12px;
+        Text { text: "G"; font-size: 11px; font-weight: 700; color: Theme.ink; horizontal-alignment: center; vertical-alignment: center; }
+    }
+    if root.data.photo.width > 0 : Rectangle {
+        x: 17px; y: (parent.height - self.height) / 2; width: 23px; height: 23px;
+        border-radius: 12px; clip: true;
+        Image { width: parent.width; height: parent.height; source: root.data.photo; image-fit: cover; }
+    }
+    if (root.data.key >= 2 || root.data.key < -1) && root.data.photo.width == 0 : Image {
+        x: 20px; y: (parent.height - self.height) / 2; width: 17px; height: 17px;
+        source: root.data.key == 2 ? @image-url("icons/lucide/settings.svg")
+            : (root.data.key == 3 || root.data.key < -1) ? @image-url("icons/lucide/square-pen.svg")
+            : @image-url("icons/lucide/mail.svg");
+        colorize: root.selected ? Theme.accent : Theme.muted;
+    }
+    Text {
+        x: 47px; height: parent.height;
+        width: max(0px, parent.width - self.x - (root.closable ? 38px : root.data.badge == "" ? 16px : 53px));
+        color: root.selected ? Theme.accent : Theme.muted; font-weight: root.selected ? 650 : 500;
+        font-size: 13px; text: root.data.name; overflow: elide; vertical-alignment: center;
+    }
+    CountBadge {
+        visible: root.data.badge != ""; x: parent.width - self.width - 15px;
+        y: (parent.height - self.height) / 2; value: root.data.badge;
+    }
+    accessible-role: button;
+    accessible-label: data.name + (data.badge == "" ? "" : ", " + data.badge + " unread");
+    accessible-action-default => { root.chosen(); }
+    hit := TouchArea {
+        x: 0px; y: 0px; width: parent.width - (root.closable ? 35px : 0px);
+        clicked => { root.chosen(); }
+    }
+    if root.closable : Action {
+        x: parent.width - 35px; y: (parent.height - self.height) / 2;
+        width: 25px; height: 26px; icon: @image-url("icons/lucide/x.svg"); centered: true;
+        enabled: root.close-enabled;
+        accessible-label: "Close " + root.data.name;
+        activated => { root.closed(); }
+    }
+}
+
+component MailItem inherits Rectangle {
+    in property <MailRow> row-data;
+    in property <bool> selected;
+    in property <bool> compact;
+    in property <bool> previews;
+    in property <bool> in-trash;
+    in property <SwipeAction> left-action;
+    in property <SwipeAction> right-action;
+    in property <length> swipe;
+    callback chosen;
+    callback context-menu(float, float);
+    callback swiped(SwipeAction);
+    private property <SwipeAction> action: root.swipe > 0px ? root.right-action : root.left-action;
+    clip: true;
+    accessible-role: button;
+    accessible-label: row-data.sender + ", " + row-data.subject;
+    accessible-action-default => { root.chosen(); }
+    if root.swipe != 0px && root.action != SwipeAction.disabled : Action {
+        x: root.swipe > 0px ? 4px : parent.width - 118px;
+        width: 114px; y: 2px; height: parent.height - 4px;
+        label: root.action == SwipeAction.read-status ? (root.row-data.unread ? "Mark read" : "Mark unread")
+            : root.action == SwipeAction.archive ? (root.row-data.archived ? "Move to Inbox" : "Archive")
+            : root.action == SwipeAction.star ? (root.row-data.starred ? "Unstar" : "Star")
+            : root.in-trash ? "Restore" : "Trash";
+        icon: root.action == SwipeAction.read-status
+            ? (root.row-data.unread ? @image-url("icons/lucide/mail-open.svg") : @image-url("icons/lucide/mail.svg"))
+            : root.action == SwipeAction.archive
+            ? (root.row-data.archived ? @image-url("icons/lucide/inbox.svg") : @image-url("icons/lucide/archive.svg"))
+            : root.action == SwipeAction.star
+            ? (root.row-data.starred ? @image-url("icons/lucide/star-solid.svg") : @image-url("icons/lucide/star.svg"))
+            : root.in-trash ? @image-url("icons/lucide/undo-2.svg") : @image-url("icons/lucide/trash.svg");
+        accessible-label: root.action == SwipeAction.trash && !root.in-trash ? "Move to Trash" : self.label;
+        primary: true;
+        centered: true;
+        activated => { root.swiped(root.action); }
+    }
+    Rectangle {
+        x: root.swipe; y: 0px; width: parent.width; height: parent.height; background: Theme.surface;
+        pointer := TouchArea {
+            private property <bool> control-click;
+            clicked => { if !self.control-click { root.chosen(); } }
+            pointer-event(event) => {
+                if event.kind == PointerEventKind.down {
+                    self.control-click = event.button == PointerEventButton.left && event.modifiers.control;
+                }
+                if event.kind == PointerEventKind.up {
+                    if event.button == PointerEventButton.right || self.control-click {
+                        root.context-menu(
+                            (self.absolute-position.x + self.mouse-x) / 1px,
+                            (self.absolute-position.y + self.mouse-y) / 1px
+                        );
+                    }
+                    self.control-click = false;
+                }
+                if event.kind == PointerEventKind.cancel { self.control-click = false; }
+            }
+        }
+        Rectangle {
+        x: 7px; y: 2px; width: parent.width - 14px; height: parent.height - 4px;
+        border-radius: 8px;
+        background: root.selected ? Theme.wash : pointer.has-hover ? Theme.hover-tint : transparent;
+        Rectangle { visible: root.row-data.unread; x: 10px; y: 13px; width: 6px; height: 6px; background: Theme.accent; border-radius: 3px; }
+        Text { x: 23px; y: 5px; width: max(0px, parent.width - 104px); text: root.row-data.sender; color: Theme.ink; font-weight: root.row-data.unread ? 700 : 550; font-size: 13px; overflow: elide; }
+        Text { x: parent.width - 77px; y: 6px; width: 65px; horizontal-alignment: right; text: root.row-data.time; color: Theme.muted; font-size: 11px; overflow: elide; }
+        Text { x: 23px; y: root.compact ? 23px : 26px; width: max(0px, parent.width - 35px); text: root.row-data.subject; color: Theme.ink; font-weight: 600; font-size: 13px; overflow: elide; }
+        Text { visible: root.previews; x: 23px; y: root.compact ? 42px : 48px; width: max(0px, parent.width - 35px); text: root.row-data.preview; color: Theme.muted; font-size: 12px; overflow: elide; }
+        }
+    }
+}
+
+component ComposerButton inherits Action {
+    idle-background: Theme.composer-surface;
+    outline-color: Theme.composer-line;
+    text-color: Theme.composer-ink;
+    muted-color: Theme.composer-muted;
+    hover-color: Theme.composer-hover;
+    outlined: true;
+    centered: true;
+    height: 34px;
+}
+
+component SettingsCard inherits Rectangle {
+    in property <string> heading;
+    border-width: 1px; border-color: Theme.line; border-radius: 10px;
+    background: Theme.surface;
+    VerticalLayout {
+        padding: 18px; spacing: 12px;
+        Text { text: root.heading; color: Theme.ink; font-size: 16px; font-weight: 650; }
+        @children
+    }
+}
+
+component SettingsHeading inherits Text {
+    color: Theme.ink; font-size: 20px; font-weight: 700; vertical-alignment: center;
+}
+
+component SettingsSection inherits VerticalLayout {
+    in property <string> heading;
+    spacing: 8px;
+    Text { text: root.heading; color: Theme.ink; font-size: 14px; font-weight: 650; }
+    @children
+}
+
+enum SettingsPage { accounts, appearance, about }
+export enum DefaultMailStatus { needs-bundle, manual, available, is-default }
+
+enum GmailSetupLink { project, library, branding, audience, clients, publishing-help }
+enum AboutLink { repository, license, yuhapps }
+
+component GmailSetupStep inherits VerticalLayout {
+    in property <string> heading;
+    in property <string> instructions;
+    spacing: 5px;
+    Text { text: root.heading; color: Theme.ink; font-size: 13px; font-weight: 650; wrap: word-wrap; }
+    Text { text: root.instructions; color: Theme.muted; font-size: 13px; wrap: word-wrap; }
+    @children
+}
+
+component GmailSetupButton inherits Action {
+    icon: @image-url("icons/lucide/arrow-up-right.svg");
+    horizontal-stretch: 0;
+    max-width: 220px;
+}
+
+component SettingsRow inherits HorizontalLayout {
+    in property <string> title;
+    in property <string> subtitle;
+    spacing: 20px;
+    min-height: 54px;
+    VerticalLayout {
+        alignment: center;
+        horizontal-stretch: 1;
+        spacing: 4px;
+        Text { text: root.title; color: Theme.ink; font-size: 13px; font-weight: 650; }
+        Text { text: root.subtitle; color: Theme.muted; font-size: 12px; wrap: word-wrap; }
+    }
+    @children
+}
+
+component SettingsToggle inherits Rectangle {
+    in property <string> label;
+    in property <bool> checked;
+    in property <bool> switch-style;
+    in property <bool> enabled: true;
+    callback toggled(bool);
+    width: root.switch-style ? 36px : 20px; height: 22px;
+    private property <color> control-fill: root.checked
+        ? (pointer.has-hover ? Theme.accent-hover : Theme.accent-fill)
+        : (pointer.has-hover ? Theme.hover-tint : Theme.surface);
+    private property <color> control-border: keys.has-focus || root.checked || pointer.has-hover
+        ? Theme.accent : Theme.muted;
+    function toggle() { if root.enabled { root.toggled(!root.checked); } }
+
+    if !root.switch-style : Rectangle {
+        y: (parent.height - self.height) / 2; width: parent.width; height: 20px;
+        border-radius: 4px; border-width: 1px;
+        background: root.control-fill; border-color: root.control-border;
+        accessible-role: checkbox;
+        accessible-enabled: root.enabled;
+        accessible-label: root.label;
+        accessible-checkable: true; accessible-checked: root.checked;
+        accessible-action-default => { root.toggle(); }
+        Text {
+            text: root.checked ? "✓" : ""; color: Theme.accent-foreground; font-size: 13px; font-weight: 650;
+            horizontal-alignment: center; vertical-alignment: center; accessible-role: none;
+        }
+    }
+    if root.switch-style : Rectangle {
+        width: parent.width; height: parent.height; border-radius: 11px; border-width: 1px;
+        background: root.control-fill; border-color: root.control-border;
+        accessible-role: switch;
+        accessible-enabled: root.enabled;
+        accessible-label: root.label;
+        accessible-checkable: true; accessible-checked: root.checked;
+        accessible-action-default => { root.toggle(); }
+        Rectangle {
+            width: 14px; height: 14px; border-radius: 7px; y: 4px;
+            x: root.checked ? parent.width - self.width - 4px : 4px;
+            background: root.checked ? Theme.accent-foreground : Theme.muted;
+            animate x { duration: 120ms; easing: ease-out; }
+        }
+    }
+    keys := FocusScope {
+        enabled: root.enabled;
+        key-pressed(event) => {
+            if event.text == Key.Space || event.text == Key.Return { root.toggle(); return accept; }
+            return reject;
+        }
+    }
+    pointer := TouchArea { enabled: root.enabled; mouse-cursor: MouseCursor.pointer; clicked => { keys.focus(); root.toggle(); } }
+}
+
+component SettingsPicker inherits Rectangle {
+    in property <string> label;
+    in property <bool> enabled: true;
+    in property <[string]> choices;
+    in property <int> current-index;
+    in property <int> max-visible-options: 100;
+    in property <length> popup-bottom-limit;
+    in property <int> dismiss-serial;
+    changed dismiss-serial => { if root.popup-focused { menu.close(); } }
+    private property <int> focused-index;
+    out property <bool> popup-focused;
+    callback selected(int);
+    width: 150px;
+    height: 34px;
+    border-radius: 7px;
+    border-width: 1px;
+    border-color: trigger-keys.has-focus ? Theme.accent : Theme.line;
+    background: pointer.has-hover ? Theme.wash : Theme.surface;
+    accessible-role: combobox;
+    accessible-label: root.label;
+    accessible-value: root.choices[root.current-index];
+    accessible-expandable: true;
+    accessible-expanded: root.popup-focused;
+    accessible-action-expand => { root.open(); }
+    accessible-action-default => { root.open(); }
+    public function open() {
+        if root.enabled {
+            root.focused-index = -1;
+            menu.show();
+        }
+    }
+    function pick(index: int) {
+        menu.close();
+        if root.enabled {
+            root.selected(index);
+            trigger-keys.focus();
+        }
+    }
+    HorizontalLayout {
+        padding-left: 10px; padding-right: 8px; spacing: 8px;
+        Text {
+            text: root.choices[root.current-index];
+            color: root.enabled ? Theme.ink : Theme.muted; font-size: 13px; vertical-alignment: center; horizontal-stretch: 1;
+            accessible-role: none;
+        }
+        Image {
+            source: @image-url("icons/lucide/chevrons-up-down.svg"); colorize: Theme.muted;
+            width: 14px; height: 14px; y: (parent.height - self.height) / 2;
+        }
+    }
+    trigger-keys := FocusScope {
+        key-pressed(event) => {
+            if event.text == Key.Return || event.text == " " || event.text == Key.DownArrow {
+                root.open();
+                return accept;
+            }
+            return reject;
+        }
+    }
+    pointer := TouchArea { enabled: root.enabled; clicked => { trigger-keys.focus(); root.open(); } }
+    menu := PopupWindow {
+        x: 0px;
+        y: root.popup-bottom-limit > 0px
+            ? min(root.height + 4px, root.popup-bottom-limit - root.absolute-position.y - self.height - 4px)
+            : root.height + 4px;
+        width: root.width;
+        height: 12px + 33px * min(root.max-visible-options, root.choices.length);
+        close-policy: close-on-click-outside;
+        forward-focus: menu-keys;
+        Rectangle {
+            background: Theme.surface;
+            border-radius: 8px; border-width: 1px; border-color: Theme.line;
+            drop-shadow-offset-y: 4px; drop-shadow-blur: 12px; drop-shadow-color: #00000024;
+            option-scroll := ScrollView {
+                horizontal-scrollbar-policy: always-off;
+                content-height: 12px + 33px * root.choices.length;
+                VerticalLayout {
+                    width: parent.visible-width;
+                    height: parent.content-height;
+                    padding: 6px;
+                    for option[index] in root.choices : Rectangle {
+                        height: 33px; border-radius: 6px;
+                        background: item-pointer.has-hover || (menu-keys.has-focus && root.focused-index == index)
+                            ? Theme.hover-tint : transparent;
+                        accessible-role: button;
+                        accessible-label: option + (index == root.current-index ? ", selected" : "");
+                        accessible-action-default => { root.pick(index); }
+                        HorizontalLayout {
+                            padding-left: 8px; padding-right: 8px; spacing: 6px;
+                            Text {
+                                text: option; color: Theme.ink; font-size: 13px;
+                                vertical-alignment: center; horizontal-stretch: 1;
+                            }
+                            Text {
+                                text: index == root.current-index ? "✓" : "";
+                                width: 16px; color: Theme.accent; font-size: 13px;
+                                horizontal-alignment: center; vertical-alignment: center;
+                                accessible-role: none;
+                            }
+                        }
+                        item-pointer := TouchArea { clicked => { root.pick(index); } }
+                    }
+                }
+            }
+        }
+        menu-keys := FocusScope {
+            focus-changed-event => { root.popup-focused = self.has-focus; }
+            key-pressed(event) => {
+                if event.text == Key.Escape { menu.close(); trigger-keys.focus(); return accept; }
+                if event.text == Key.Return || event.text == " " {
+                    root.pick(root.focused-index < 0 ? root.current-index : root.focused-index);
+                    return accept;
+                }
+                if event.text == Key.DownArrow || event.text == Key.UpArrow {
+                    let step = event.text == Key.DownArrow ? 1 : -1;
+                    let start = root.focused-index < 0 ? root.current-index : root.focused-index;
+                    root.focused-index = mod(start + step + root.choices.length, root.choices.length);
+                    let row-top = 6px + 33px * root.focused-index;
+                    let row-bottom = row-top + 33px;
+                    if row-top < -option-scroll.content-y {
+                        option-scroll.content-y = -row-top;
+                    } else if row-bottom > option-scroll.visible-height - option-scroll.content-y {
+                        option-scroll.content-y = option-scroll.visible-height - row-bottom;
+                    }
+                    return accept;
+                }
+                return reject;
+            }
+        }
+    }
+}
+
+component ComposeFields inherits VerticalLayout {
+    in property <bool> show-title: true;
+    in property <string> heading: "New message";
+    in-out property <string> to;
+    in-out property <string> cc;
+    in-out property <string> bcc;
+    in-out property <bool> show-bcc;
+    in property <bool> active-view;
+    in-out property <string> subject;
+    in-out property <bool> saved;
+    in property <bool> on-disk;
+    in property <bool> gmail;
+    in property <bool> sending;
+    in property <int> undo-seconds;
+    in property <bool> threaded;
+    in property <int> attachments;
+    in property <[DraftFile]> files;
+    in property <bool> loading-files;
+    in property <bool> editor-ready;
+    in property <bool> can-send;
+    in property <bool> show-sender-picker;
+    in property <[string]> sender-choices;
+    in property <int> sender-index;
+    in property <int> dismiss-sender-menu;
+    in property <int> open-sender-menu;
+    in property <bool> mailto-pending;
+    in-out property <bool> sender-menu-open;
+    in property <string> file-error;
+    in property <string> send-error;
+    out property <float> editor-x: body-slot.absolute-position.x / 1px;
+    out property <float> editor-y: body-slot.absolute-position.y / 1px;
+    out property <float> editor-width: body-slot.width / 1px;
+    out property <float> editor-height: body-slot.height / 1px;
+    callback send;
+    callback save-draft;
+    callback undo-send;
+    callback discard;
+    callback attach;
+    callback choose-sender(int);
+    callback remove-file(int);
+    spacing: 8px;
+    if root.show-title : HorizontalLayout {
+        spacing: 12px; alignment: start;
+        Text {
+            text: root.show-sender-picker ? "New message from" : root.heading;
+            font-size: 24px; color: Theme.composer-ink; font-weight: 650;
+            wrap: word-wrap; vertical-alignment: center;
+        }
+        if root.show-sender-picker && !root.sending : SettingsPicker {
+            property <int> open-request: root.open-sender-menu;
+            changed open-request => { self.open(); }
+            label: "From"; width: 310px; choices: root.sender-choices; current-index: root.sender-index;
+            max-visible-options: 3; dismiss-serial: root.dismiss-sender-menu;
+            popup-bottom-limit: body-slot.absolute-position.y;
+            changed popup-focused => { root.sender-menu-open = self.popup-focused; }
+            selected(index) => { root.choose-sender(index); }
+        }
+        if root.show-sender-picker && root.sending : Text {
+            text: root.sender-choices[root.sender-index]; color: Theme.composer-muted; font-size: 13px; vertical-alignment: center;
+        }
+    }
+    HorizontalLayout {
+        spacing: 8px;
+        LineEdit {
+            placeholder-text: "To"; accessible-label: "To"; text <=> root.to;
+            enabled: !root.sending; edited => { root.saved = false; }
+        }
+        if root.gmail && !root.show-bcc && root.bcc == "" : ComposerButton {
+            label: "Bcc"; width: 49px; enabled: !root.sending;
+            activated => { root.show-bcc = true; }
+        }
+    }
+    if root.cc != "" || root.threaded : LineEdit {
+        placeholder-text: "Cc"; accessible-label: "Cc"; text <=> root.cc; enabled: !root.sending;
+        edited => { root.saved = false; }
+    }
+    if root.show-bcc || root.bcc != "" : LineEdit {
+        placeholder-text: "Bcc"; accessible-label: "Bcc"; text <=> root.bcc;
+        enabled: !root.sending; edited => { root.saved = false; }
+        init => { if root.active-view && root.bcc == "" { self.focus(); } }
+    }
+    LineEdit { placeholder-text: "Subject"; accessible-label: "Subject"; text <=> root.subject; read-only: root.threaded; enabled: !root.sending; edited => { root.saved = false; } }
+    body-slot := Rectangle {
+        vertical-stretch: 1; min-height: 114px;
+        border-width: 1px; border-radius: 8px; border-color: Theme.composer-line;
+        if !root.editor-ready : Text {
+            text: "Opening the editor…"; color: Theme.composer-muted;
+            horizontal-alignment: center; vertical-alignment: center;
+        }
+    }
+    if root.files.length > 0 : ScrollView {
+        height: min(62px, root.files.length * 30px + 4px);
+        horizontal-scrollbar-policy: always-off;
+        VerticalLayout {
+            width: parent.visible-width; spacing: 3px;
+            for file[index] in root.files : Rectangle {
+                height: 27px; background: Theme.chrome; border-radius: 5px;
+                HorizontalLayout {
+                    padding-left: 7px; padding-right: 3px; spacing: 6px;
+                    Image { source: @image-url("icons/lucide/paperclip.svg"); width: 14px; height: 14px; colorize: Theme.composer-muted; }
+                    Text { text: file.name; overflow: elide; vertical-alignment: center; font-size: 12px; color: Theme.composer-ink; horizontal-stretch: 1; }
+                    Text { text: file.size; vertical-alignment: center; font-size: 11px; color: Theme.composer-muted; }
+                    Action {
+                        width: 26px; height: 23px; centered: true; enabled: !root.sending;
+                        icon: @image-url("icons/lucide/x.svg"); accessible-label: "Remove " + file.name;
+                        activated => { root.remove-file(index); }
+                    }
+                }
+            }
+        }
+    }
+    if root.attachments > 0 : Text {
+        text: root.attachments == 1 ? "1 forwarded attachment" : "\{root.attachments} forwarded attachments";
+        color: Theme.composer-muted; font-size: 12px;
+    }
+    if root.file-error != "" : Text { text: root.file-error; wrap: word-wrap; color: Theme.composer-muted; font-size: 12px; }
+    if root.send-error != "" : Text { text: root.send-error; wrap: word-wrap; color: Theme.composer-muted; font-size: 12px; }
+    if root.saved : Text { text: root.on-disk ? "Draft saved on this Mac" : "Draft kept for this session"; color: Theme.composer-muted; font-size: 12px; }
+    if root.mailto-pending : Text { text: "Another email link will open after you finish this draft."; color: Theme.composer-muted; font-size: 12px; wrap: word-wrap; }
+    if root.undo-seconds > 0 : HorizontalLayout {
+        spacing: 8px; alignment: end;
+        Text {
+            text: root.undo-seconds == 1 ? "Sending in 1 second…" : "Sending in " + root.undo-seconds + " seconds…";
+            color: Theme.composer-muted; font-size: 13px; vertical-alignment: center;
+        }
+        ComposerButton {
+            label: "Undo"; icon: @image-url("icons/lucide/undo-2.svg"); width: 90px;
+            activated => { root.undo-send(); }
+        }
+    }
+    if root.undo-seconds == 0 : HorizontalLayout {
+        spacing: 8px;
+        ComposerButton {
+            label: root.loading-files ? "Adding…" : "Attach";
+            icon: @image-url("icons/lucide/paperclip.svg"); width: 89px;
+            enabled: !root.sending && !root.loading-files;
+            activated => { root.attach(); }
+        }
+        Rectangle { horizontal-stretch: 1; }
+        ComposerButton {
+            label: "Discard"; icon: @image-url("icons/lucide/trash.svg"); width: 96px;
+            destructive: true; enabled: !root.sending;
+            activated => { root.discard(); }
+        }
+        ComposerButton {
+            label: "Save"; icon: @image-url("icons/lucide/save.svg"); width: 84px;
+            idle-background: Theme.chrome;
+            enabled: !root.sending;
+            activated => { root.save-draft(); }
+        }
+        ComposerButton {
+            label: root.sending ? "Sending…" : "Send";
+            icon: @image-url("icons/lucide/send.svg"); width: root.sending ? 98px : 80px;
+            primary: true;
+            enabled: root.can-send;
+            activated => { root.send(); }
+        }
+    }
+}
+
+component AccountAvatar inherits Rectangle {
+    in property <image> photo;
+    border-radius: self.width / 2; clip: true;
+    background: Theme.wash;
+    if root.photo.width > 0 : Image {
+        width: parent.width; height: parent.height; source: root.photo; image-fit: cover;
+    }
+    if root.photo.width == 0 : Image {
+        x: parent.width / 4; y: parent.height / 4; width: parent.width / 2; height: parent.height / 2;
+        source: @image-url("icons/lucide/mail.svg"); colorize: Theme.accent;
+    }
+}
+
+component SettingsAccountHeader inherits Rectangle {
+    in property <SettingsAccountSummary> account;
+    in property <bool> expanded;
+    callback toggled;
+    height: 62px;
+    border-radius: 7px;
+    background: pointer.has-hover || keys.has-focus ? Theme.hover-tint : transparent;
+    accessible-role: button;
+    accessible-label: root.account.name == root.account.email ? root.account.email : root.account.name + ", " + root.account.email;
+    accessible-expandable: true;
+    accessible-expanded: root.expanded;
+    accessible-action-default => { root.toggled(); }
+    accessible-action-expand => { if !root.expanded { root.toggled(); } }
+    HorizontalLayout {
+        padding-left: 16px; padding-right: 16px; spacing: 12px;
+        AccountAvatar { width: 36px; height: 36px; cross-axis-self-alignment: center; photo: root.account.photo; }
+        VerticalLayout {
+            alignment: center; horizontal-stretch: 1; spacing: 3px;
+            Text { text: root.account.name; color: Theme.ink; font-size: 14px; font-weight: 650; overflow: elide; }
+            if root.account.name != root.account.email : Text { text: root.account.email; color: Theme.muted; font-size: 12px; overflow: elide; }
+        }
+        Image {
+            width: 16px; height: 16px; cross-axis-self-alignment: center;
+            source: @image-url("icons/lucide/chevron-down.svg"); colorize: Theme.muted;
+            transform-rotation: root.expanded ? 180deg : 0deg;
+        }
+    }
+    keys := FocusScope {
+        key-pressed(event) => {
+            if event.text == Key.Return || event.text == " " { root.toggled(); return accept; }
+            return reject;
+        }
+    }
+    pointer := TouchArea { mouse-cursor: MouseCursor.pointer; clicked => { keys.focus(); root.toggled(); } }
+}
+
+component AccentSwatch inherits Rectangle {
+    in property <string> name;
+    in property <color> fill;
+    in property <bool> selected;
+    callback chosen;
+    width: 32px; height: 32px;
+    border-radius: 16px; border-width: 2px;
+    border-color: root.selected || pointer.has-hover || keys.has-focus ? Theme.accent : transparent;
+    accessible-role: button;
+    accessible-label: root.name + (root.selected ? " accent, selected" : " accent");
+    accessible-action-default => { root.chosen(); }
+    Rectangle { x: 5px; y: 5px; width: 22px; height: 22px; border-radius: 11px; background: root.fill; }
+    keys := FocusScope {
+        key-pressed(event) => {
+            if event.text == Key.Return || event.text == " " { root.chosen(); return accept; }
+            return reject;
+        }
+    }
+    pointer := TouchArea { mouse-cursor: MouseCursor.pointer; clicked => { keys.focus(); root.chosen(); } }
+}
+
+component MacScroller inherits Rectangle {
+    in property <bool> always-visible;
+    in property <length> viewport-height;
+    in property <length> content-height;
+    in-out property <length> offset;
+    callback scroll-started;
+    private property <length> range: max(0px, root.content-height - root.viewport-height);
+    private property <bool> recently-scrolled;
+    private property <bool> awake: root.always-visible || root.recently-scrolled || track-pointer.pressed;
+    private property <bool> expanded: root.always-visible || track-pointer.has-hover || track-pointer.pressed;
+    private property <length> travel: max(0px, self.height - thumb.height);
+    width: 14px;
+    visible: root.range > 0px;
+
+    public function flash() {
+        root.recently-scrolled = true;
+        hide-delay.restart();
+    }
+    changed offset => { root.flash(); }
+    hide-delay := Timer {
+        interval: 780ms;
+        running: root.recently-scrolled;
+        triggered => { root.recently-scrolled = false; }
+    }
+
+    Rectangle {
+        opacity: root.expanded && root.awake ? 1 : 0;
+        background: Theme.muted.with-alpha(0.12);
+        border-radius: 7px;
+        animate opacity { duration: 160ms; }
+    }
+    thumb := Rectangle {
+        width: root.expanded ? 9px : 5px;
+        x: parent.width - self.width - 2px;
+        height: min(parent.height, max(26px, parent.height * root.viewport-height / max(1px, root.content-height)));
+        y: clamp(-root.offset / max(1px, root.range), 0, 1) * root.travel;
+        opacity: root.awake ? 1 : 0;
+        background: Theme.muted.with-alpha(root.expanded ? 0.72 : 0.58);
+        border-radius: self.width / 2;
+        animate opacity { duration: root.awake ? 70ms : 210ms; }
+        animate width { duration: 100ms; }
+    }
+    track-pointer := TouchArea {
+        enabled: root.visible && root.awake;
+        private property <bool> dragging-thumb;
+        private property <length> grab-offset;
+        pointer-event(event) => {
+            if event.button == PointerEventButton.left && event.kind == PointerEventKind.down {
+                root.scroll-started();
+                self.dragging-thumb = self.mouse-y >= thumb.y && self.mouse-y <= thumb.y + thumb.height;
+                self.grab-offset = self.mouse-y - thumb.y;
+                if !self.dragging-thumb {
+                    let page = self.mouse-y < thumb.y ? root.viewport-height : -root.viewport-height;
+                    root.offset = clamp(root.offset + page, -root.range, 0px);
+                }
+                root.flash();
+            }
+        }
+        moved => {
+            if self.pressed && self.dragging-thumb && root.travel > 0px {
+                let fraction = clamp((self.mouse-y - self.grab-offset) / root.travel, 0, 1);
+                root.offset = -fraction * root.range;
+            }
+        }
+    }
+}
+
+export component AppWindow inherits Window {
+    title: "GrapeMail";
+    default-font-family: "Google Sans Flex";
+    preferred-width: 1170px; preferred-height: 730px;
+    min-width: 830px; min-height: 530px;
+    background: Theme.surface;
+
+    in property <[WorkspaceTab]> tabs;
+    in property <[WorkspaceTab]> accounts;
+    in property <[SettingsAccountSummary]> settings-accounts;
+    in property <[MailRow]> messages;
+    in property <int> selected-id: -1;
+    in property <int> active-tab: 0;
+    in property <bool> sample-mode;
+    private property <bool> sample-active: sample-mode && active-tab >= 0 && active-tab < 2;
+    private property <bool> gmail-active: active-tab >= 4;
+    private property <bool> mail-active: sample-active || gmail-active;
+    in property <[GmailFolder]> gmail-folders;
+    in property <[GmailFolder]> gmail-custom-folders;
+    in property <[GmailFolder]> gmail-categories;
+    in property <string> gmail-folder-id: "INBOX";
+    in property <bool> gmail-folder-loading;
+    in property <bool> gmail-more;
+    in property <bool> gmail-thread-writing;
+    in property <bool> gmail-remote-loading;
+    in property <bool> gmail-remote-failed;
+    in property <bool> draft-gmail;
+    in property <bool> draft-preparing;
+    in property <bool> draft-threaded;
+    in property <int> draft-attachments;
+    in property <[DraftFile]> draft-files;
+    in property <bool> draft-loading-files;
+    in property <string> draft-file-error;
+    in property <bool> draft-capturing;
+    in property <bool> draft-editor-ready;
+    in property <bool> draft-body-valid: true;
+    in-out property <string> draft-cc;
+    in-out property <string> draft-bcc;
+    in-out property <bool> draft-show-bcc;
+    in property <bool> draft-sending;
+    in property <string> draft-send-error;
+    in property <string> gmail-sync-status;
+    in property <bool> gmail-syncing;
+    in property <int> gmail-count;
+    in property <bool> gmail-starting: true;
+    in property <string> gmail-status;
+    in property <bool> gmail-busy;
+    in property <bool> gmail-configured;
+    callback open-snooze(int, float, float);
+    callback wake-snooze(int);
+    in property <string> empty-folder-name;
+    in property <string> empty-folder-account;
+    callback confirm-empty-folder(bool);
+    in property <string> about-version;
+    in property <string> about-build;
+    callback open-about-link(AboutLink);
+    in-out property <bool> compose-in-dialog;
+    changed compose-in-dialog => { root.preferences-changed(); }
+    in-out property <UndoSendDelay> undo-send-delay: UndoSendDelay.ten-seconds;
+    changed undo-send-delay => { root.preferences-changed(); }
+    in property <DefaultMailStatus> default-mail-status;
+    in property <bool> default-mail-pending;
+    in property <bool> default-mail-error;
+    callback make-default-mail-app;
+    in-out property <int> account-details-key: -1;
+    in property <AccountDetailsView> account-details;
+    in property <[string]> blocked-senders;
+    in-out property <bool> blocked-senders-open;
+    in-out property <string> blocked-senders-status;
+    callback unblock-account-sender(string);
+    callback show-sender-actions(float, float);
+    in property <string> notification-permission-hint;
+    in property <bool> notification-sound-disabled;
+    callback preview-notification-sound(NotificationSound) -> bool;
+    in property <int> dock-unread-count: -1;
+    in property <bool> dock-badge-allowed;
+    in property <bool> dock-badge-needs-request: true;
+    in-out property <bool> show-dock-badge: true;
+    callback allow-dock-badge;
+    callback dock-badge-visibility-changed;
+    changed show-dock-badge => { root.preferences-changed(); root.dock-badge-visibility-changed(); }
+    in-out property <string> account-name-input;
+    in-out property <bool> account-remove-confirming;
+    callback toggle-account-details(int);
+    callback set-account-notification-sound(NotificationSound);
+    callback save-account-name(string);
+    callback sync-account;
+    callback reconnect-account;
+    callback remove-account;
+    in-out property <string> gmail-credential-error;
+    in-out property <bool> gmail-credential-editor;
+    in property <int> inbox-count;
+    in property <ReaderActions> reader-actions;
+    in-out property <ThreadMode> thread-mode: last;
+    in-out property <int> folder: 0;
+    in-out property <string> search;
+    in-out property <bool> compact;
+    in-out property <bool> previews: true;
+    in-out property <bool> bottom;
+    in-out property <bool> dark;
+    in-out property <int> accent-index: 8;
+    out property <color> theme-accent: Theme.accent;
+    out property <color> theme-hover-tint: Theme.hover-tint;
+    out property <color> theme-wash: Theme.wash;
+    out property <color> composer-chrome: Theme.chrome;
+    in-out property <bool> picker;
+    in-out property <bool> composer;
+    in property <string> draft-title: "New message";
+    in property <[string]> draft-sender-choices;
+    in property <int> draft-sender-index;
+    in property <bool> draft-mailto-pending;
+    out property <bool> composer-tab-active: active-tab == 3 || active-tab < -1;
+    out property <bool> draft-sender-selectable: composer-tab-active && !composer && draft-gmail
+        && draft-title == "New message" && draft-sender-choices.length > 1;
+    callback choose-draft-sender(int);
+    private property <int> dismiss-sender-menu;
+    private property <int> open-sender-menu;
+    out property <bool> sender-menu-visible: composer-tab-active && tab-fields.sender-menu-open;
+    public function open-sender-picker() { if root.composer-tab-active { root.open-sender-menu += 1; } }
+    changed sender-menu-visible => { root.geometry-changed(); }
+    callback close-sender-menu;
+    close-sender-menu => { root.dismiss-sender-menu += 1; }
+    in-out property <string> compose-from;
+    out property <string> compose-heading: compose-from == "" ? draft-title : "\{draft-title} (\{compose-from})";
+    in-out property <string> draft-to;
+    in-out property <string> draft-subject;
+    in-out property <string> draft-body;
+    in-out property <bool> draft-saved;
+    in-out property <string> personal-name: "George (Personal)";
+    in-out property <string> work-name: "George (Work)";
+    in-out property <length> list-offset <=> mail-list.content-y;
+    in property <bool> scrollers-always-visible;
+    in-out property <float> list-overshoot;
+    in property <bool> list-springing;
+    out property <float> list-scroll-range: max(0px, mail-list.content-height - mail-list.visible-height) / 1px;
+    private property <length> list-elastic-offset: root.elastic-offset(root.list-overshoot);
+    in-out property <length> sidebar-offset <=> folder-scroll.content-y;
+    in-out property <float> sidebar-overshoot;
+    in property <bool> sidebar-springing;
+    out property <float> sidebar-scroll-range: max(0px, folder-scroll.content-height - folder-scroll.visible-height) / 1px;
+    out property <float> sidebar-list-y: folder-scroll.absolute-position.y / 1px;
+    out property <float> sidebar-list-width: folder-scroll.visible-width / 1px;
+    out property <float> sidebar-list-height: folder-scroll.visible-height / 1px;
+    changed sidebar-scroll-range => {
+        root.sidebar-offset = clamp(root.sidebar-offset, -root.sidebar-scroll-range * 1px, 0px);
+    }
+    pure function elastic-offset(pull: float) -> length {
+        return pull * 0.46px / (1 + abs(pull) / 135);
+    }
+    public function flash-list-scroller() { list-scroller.flash(); }
+    public function flash-sidebar-scroller() { sidebar-scroller.flash(); }
+    changed active-tab => { root.list-overshoot = 0; root.sidebar-overshoot = 0; }
+    changed gmail-folder-id => { root.list-overshoot = 0; }
+    in-out property <SwipeAction> swipe-left: SwipeAction.archive;
+    in-out property <SwipeAction> swipe-right: SwipeAction.read-status;
+    private property <bool> swipe-archive-available: root.folder != 2 && root.folder != 3 && root.folder != 7 && root.folder != 8;
+    out property <SwipeAction> effective-swipe-left: root.swipe-left == SwipeAction.archive && !root.swipe-archive-available
+        ? SwipeAction.disabled : root.swipe-left;
+    out property <SwipeAction> effective-swipe-right: root.swipe-right == SwipeAction.archive && !root.swipe-archive-available
+        ? SwipeAction.disabled : root.swipe-right;
+    changed swipe-left => { root.swipe-id = -1; root.swipe-offset = 0; root.preferences-changed(); }
+    changed swipe-right => { root.swipe-id = -1; root.swipe-offset = 0; root.preferences-changed(); }
+    callback perform-swipe(int, SwipeAction);
+    in-out property <int> swipe-id: -1;
+    in-out property <float> swipe-offset: 0;
+    out property <float> list-x: sidebar-width / 1px;
+    out property <float> list-y: (tab-height + pane-header) / 1px;
+    out property <float> list-area-width: list-width / 1px;
+    out property <float> list-area-height: (list-height - pane-header) / 1px;
+    out property <float> mail-row-height: compact ? (previews ? 65 : 52) : (previews ? 78 : 60);
+    in property <bool> can-resume-draft;
+    in property <bool> can-reopen-draft;
+    private property <length> tab-height: 50px;
+    private property <length> settings-sidebar-width: 204px;
+    private property <SettingsPage> settings-page: SettingsPage.accounts;
+    out property <bool> about-visible: root.active-tab == 2 && root.settings-page == SettingsPage.about;
+    public function show-about() {
+        root.show-settings-page(SettingsPage.about);
+        root.select-tab(2);
+    }
+    function show-settings-page(page: SettingsPage) {
+        if root.settings-page != page || root.gmail-credential-editor {
+            root.account-details-key = -1;
+            root.account-remove-confirming = false;
+            root.gmail-credential-editor = false;
+            root.settings-page = page;
+        }
+    }
+    private property <length> tab-content-inset: 37px;
+    out property <float> title-strip-height: tab-height / 1px;
+    private property <length> sidebar-inset: 13px;
+    out property <float> traffic-light-left: sidebar-inset / 1px;
+    private property <length> traffic-light-space: 94px;
+    // Reserve room for Add Tab and Settings when they return.
+    // private property <length> tabs-width: min(max(0px, root.width - root.traffic-light-space - 121px), root.tabs.length * 232px);
+    private property <length> tabs-width: min(max(0px, root.width - root.traffic-light-space - 12px), root.tabs.length * 232px);
+    private property <length> tab-width: max(133px, tabs-width / max(1, root.tabs.length));
+    private property <length> pane-header: 60px;
+    private property <length> sidebar-width: 177px;
+    in-out property <length> desired-list-width: 320px;
+    private property <length> list-width: root.bottom ? root.width - root.sidebar-width : clamp(root.desired-list-width, 235px, root.width - root.sidebar-width - 290px);
+    private property <length> list-height: root.bottom ? (root.height - root.tab-height) * 0.46 : root.height - root.tab-height;
+
+    out property <bool> reader-visible: mail-active && selected-id >= 0 && !composer && !picker && empty-folder-name == "";
+    out property <float> reader-x: (bottom ? sidebar-width : sidebar-width + list-width) / 1px;
+    private property <length> reader-header-y: tab-height + (bottom ? list-height : 0px);
+    private property <length> remote-banner-height: gmail-active && gmail-remote-failed ? 34px : 0px;
+    out property <float> reader-y: (reader-header-y + pane-header + remote-banner-height) / 1px;
+    out property <float> reader-width: max(0px, root.width - (bottom ? sidebar-width : sidebar-width + list-width)) / 1px;
+    out property <float> reader-height: max(0px, root.height - reader-y * 1px) / 1px;
+    out property <bool> editor-visible: composer || (composer-tab-active && !picker);
+    out property <bool> draft-can-send: editor-visible && draft-gmail && !draft-sending && !draft-capturing
+        && !draft-loading-files && draft-editor-ready && draft-body-valid
+        && (draft-to != "" || draft-cc != "" || draft-bcc != "");
+    out property <float> editor-x: composer ? dialog-fields.editor-x : tab-fields.editor-x;
+    out property <float> editor-y: composer ? dialog-fields.editor-y : tab-fields.editor-y;
+    out property <float> editor-width: composer ? dialog-fields.editor-width : tab-fields.editor-width;
+    out property <float> editor-height: composer ? dialog-fields.editor-height : tab-fields.editor-height;
+    changed editor-visible => { root.geometry-changed(); }
+    changed editor-x => { root.geometry-changed(); }
+    changed editor-y => { root.geometry-changed(); }
+    changed editor-width => { root.geometry-changed(); }
+    changed editor-height => { root.geometry-changed(); }
+    changed draft-sending => { root.geometry-changed(); }
+    callback geometry-changed;
+    callback preferences-changed;
+    in-out property <SyncInterval> sync-interval: SyncInterval.two-minutes;
+    callback sync-interval-changed(SyncInterval);
+    changed sync-interval => { root.preferences-changed(); root.sync-interval-changed(root.sync-interval); }
+    changed compact => { root.preferences-changed(); }
+    changed previews => { root.preferences-changed(); }
+    changed bottom => { root.preferences-changed(); }
+    changed accent-index => {
+        Theme.accent-index = clamp(root.accent-index, 0, Theme.accent-names.length - 1);
+        root.preferences-changed();
+        root.geometry-changed();
+    }
+    public function focus-mail-search() { search-input.focus(); }
+    changed reader-visible => {
+        ReaderHint.text = "";
+        ReaderHint.shown = false;
+        root.geometry-changed();
+    }
+    changed selected-id => {
+        ReaderHint.text = "";
+        ReaderHint.shown = false;
+    }
+    callback clear-reader-focus;
+    changed thread-mode => { root.geometry-changed(); }
+    changed reader-x => { root.geometry-changed(); }
+    changed reader-y => { root.geometry-changed(); }
+    changed reader-width => { root.geometry-changed(); }
+    changed reader-height => { root.geometry-changed(); }
+    changed dark => { Theme.dark = root.dark; Palette.color-scheme = root.dark ? ColorScheme.dark : ColorScheme.light; root.geometry-changed(); root.preferences-changed(); }
+    init => { Palette.color-scheme = ColorScheme.light; }
+
+    callback read-credential-clipboard() -> string;
+    callback save-gmail-credentials(string, string);
+    callback open-gmail-setup-link(GmailSetupLink);
+    callback connect-gmail;
+    callback refresh-gmail;
+    callback choose-gmail-folder(string);
+    callback load-older-gmail;
+    callback load-remote-images;
+    callback send-gmail-draft;
+    callback submit-gmail-draft;
+    callback attach-draft-files;
+    callback draft-file-load-finished;
+    callback remove-draft-file(int);
+    callback select-tab(int);
+    callback close-tab(int);
+    callback reopen-draft;
+    callback select-mail(int);
+    callback show-thread-menu(int, float, float);
+    callback show-folder-menu(string, float, float);
+    callback choose-folder(int);
+    callback search-changed(string);
+    callback rename(int, string);
+    callback start-compose(ComposeMode);
+    callback tab-compose;
+    callback discard-draft;
+    callback simulate-mail;
+    callback toggle-read(int);
+    callback toggle-archive(int);
+    callback toggle-star(int);
+    callback toggle-spam(int);
+    callback toggle-trash(int);
+    callback set-labels(int, int);
+    callback show-labels(float, float, float, float);
+    callback reveal-swipe(int);
+    callback drag-title-strip;
+    in property <bool> pending-sends;
+    in property <int> draft-undo-seconds;
+    in property <bool> draft-on-disk;
+    callback save-composer-draft();
+    callback undo-send();
+    callback delayed-send-tick();
+    Timer {
+        interval: 100ms; running: root.pending-sends;
+        triggered => { root.delayed-send-tick(); }
+    }
+    in-out property <bool> delivery-pending;
+
+    Rectangle {
+        x: 0px; y: 0px; width: parent.width; height: root.tab-height; background: Theme.chrome;
+        Rectangle { x: 0px; y: parent.height - 1px; width: parent.width; height: 1px; background: Theme.line; }
+        TouchArea {
+            // x: root.traffic-light-space + root.tabs-width + 34px; y: 0px;
+            // width: max(0px, parent.width - self.x - 80px); height: parent.height;
+            x: root.traffic-light-space + root.tabs-width; y: 0px;
+            width: max(0px, parent.width - self.x); height: parent.height;
+            pointer-event(event) => {
+                if event.kind == PointerEventKind.down && event.button == PointerEventButton.left {
+                    root.drag-title-strip();
+                }
+            }
+        }
+        tab-strip := Flickable {
+            x: root.traffic-light-space; y: 7px; width: root.tabs-width; height: 43px;
+            content-width: root.tabs.length * root.tab-width; content-height: self.height;
+            mouse-drag-pan-enabled: false;
+            HorizontalLayout {
+                width: parent.content-width; height: 43px;
+                for tab in root.tabs : TabChip {
+                    width: root.tab-width;
+                    data: tab; selected: tab.key == root.active-tab;
+                    close-enabled: tab.key != root.active-tab || !root.composer-tab-active || (!root.draft-sending && !root.draft-capturing);
+                    chosen => { root.select-tab(tab.key); }
+                    closed => { root.close-tab(tab.key); }
+                }
+            }
+        }
+        /*
+        Action {
+            x: root.traffic-light-space + root.tabs-width + 3px; y: 15.5px; width: 28px; height: 26px;
+            icon: @image-url("icons/lucide/plus.svg"); centered: true; accessible-label: "Open a tab"; activated => { root.picker = !root.picker; }
+        }
+        Action {
+            x: parent.width - 42px; y: 15.5px; width: 32px; height: 26px;
+            icon: @image-url("icons/lucide/settings.svg"); centered: true; accessible-label: "Open Settings";
+            activated => { root.select-tab(2); }
+        }
+        */
+    }
+
+    Rectangle {
+        visible: root.mail-active;
+        x: 0px; y: root.tab-height; width: root.sidebar-width; height: root.height - self.y;
+        // background: Theme.sidebar;
+        Rectangle { x: parent.width - 1px; y: 0px; width: 1px; height: parent.height; background: Theme.line; }
+        if root.sample-active : VerticalLayout {
+            padding: root.sidebar-inset; spacing: 4px;
+            Action { label: "New mail"; icon: @image-url("icons/lucide/square-pen.svg"); primary: true; centered: true; height: 36px; activated => { root.start-compose(fresh); } }
+            Rectangle { height: 15px; }
+            Text { text: "MAILBOXES"; font-size: 10px; height: 19px; color: Theme.muted; font-weight: 650; vertical-alignment: center; }
+            for label[index] in ["Inbox", "Starred", "Sent", "Drafts", "Archive", "Spam", "Trash"] : Rectangle {
+                height: 32px;
+                private property <int> folder-key: index >= 4 ? index + 2 : index;
+                Action {
+                    label: label; active: root.folder == parent.folder-key; width: parent.width;
+                    icon: [
+                        @image-url("icons/lucide/inbox.svg"), @image-url("icons/lucide/star.svg"),
+                        @image-url("icons/lucide/send.svg"), @image-url("icons/lucide/file-pen-line.svg"),
+                        @image-url("icons/lucide/archive.svg"), @image-url("icons/lucide/ban.svg"),
+                        @image-url("icons/lucide/trash.svg")
+                    ][index];
+                    activated => { root.choose-folder(parent.folder-key); }
+                }
+                CountBadge { value: "\{root.inbox-count}"; visible: index == 0; x: parent.width - self.width - 7px; y: (parent.height - self.height) / 2; }
+            }
+            Rectangle { height: 13px; }
+            Text { text: "LABELS"; font-size: 10px; height: 19px; color: Theme.muted; font-weight: 650; vertical-alignment: center; }
+            for label[index] in ["Plans", "Receipts"] : Action {
+                label: label; icon: @image-url("icons/lucide/tag.svg"); active: root.folder == index + 4;
+                activated => { root.choose-folder(index + 4); }
+            }
+            Rectangle { vertical-stretch: 1; }
+        }
+        VerticalLayout {
+            visible: root.gmail-active;
+            padding-top: root.sidebar-inset; padding-bottom: root.sidebar-inset; spacing: 4px;
+            HorizontalLayout {
+                padding-left: root.sidebar-inset; padding-right: root.sidebar-inset;
+                Action { label: "New mail"; icon: @image-url("icons/lucide/square-pen.svg"); primary: true; centered: true; height: 36px; activated => { root.start-compose(fresh); } }
+            }
+            Rectangle {
+                vertical-stretch: 1; min-height: 110px; clip: true;
+                folder-scroll := ScrollView {
+                    width: parent.width - (root.scrollers-always-visible && root.sidebar-scroll-range > 0 ? 14px : 0px);
+                    height: parent.height;
+                    horizontal-scrollbar-policy: always-off;
+                    vertical-scrollbar-policy: always-off;
+                    private property <length> folder-row-height: 29px;
+                    private property <length> row-spacing: 3px;
+                    private property <length> mailbox-heading-height: 19px;
+                    private property <length> labels-heading-height: 23px;
+                    private property <length> row-step: folder-row-height + row-spacing;
+                    content-height: mailbox-heading-height + root.gmail-folders.length * row-step
+                        + (root.gmail-categories.length > 0
+                            ? labels-heading-height + row-spacing + root.gmail-categories.length * row-step : 0px)
+                        + (root.gmail-custom-folders.length > 0
+                            ? labels-heading-height + row-spacing + root.gmail-custom-folders.length * row-step : 0px);
+                    VerticalLayout {
+                        y: root.elastic-offset(root.sidebar-overshoot);
+                        animate y { duration: root.sidebar-springing ? 220ms : 0ms; easing: ease-out; }
+                        width: parent.visible-width; height: folder-scroll.content-height; spacing: folder-scroll.row-spacing;
+                        padding-left: root.sidebar-inset; padding-right: root.sidebar-inset;
+                        Text { text: "MAILBOXES"; font-size: 10px; height: folder-scroll.mailbox-heading-height; color: Theme.muted; font-weight: 650; vertical-alignment: center; }
+                        for item in root.gmail-folders : Rectangle {
+                            height: folder-scroll.folder-row-height;
+                            Action {
+                                label: item.name;
+                                icon: [
+                                    @image-url("icons/lucide/inbox.svg"), @image-url("icons/lucide/star.svg"),
+                                    @image-url("icons/lucide/send.svg"), @image-url("icons/lucide/file-pen-line.svg"),
+                                    @image-url("icons/lucide/archive.svg"), @image-url("icons/lucide/ban.svg"),
+                                    @image-url("icons/lucide/trash.svg"), @image-url("icons/lucide/mail.svg"),
+                                    @image-url("icons/lucide/tag.svg"), @image-url("icons/lucide/clock.svg")
+                                ][item.icon];
+                                active: root.gmail-folder-id == item.id; width: parent.width;
+                                context-enabled: item.id == "INBOX" || item.id == "SPAM" || item.id == "TRASH";
+                                context-menu(x, y) => { root.show-folder-menu(item.id, x, y); }
+                                activated => { root.choose-gmail-folder(item.id); }
+                            }
+                            if item.id == "INBOX" || item.unread > 0 : CountBadge {
+                                private property <int> count: item.id == "INBOX" ? root.inbox-count : item.unread;
+                                value: count > 999 ? "999+" : "\{count}";
+                                x: parent.width - self.width - 7px; y: (parent.height - self.height) / 2;
+                            }
+                        }
+                        if root.gmail-categories.length > 0 : Text { text: "CATEGORIES"; font-size: 10px; height: folder-scroll.labels-heading-height; color: Theme.muted; font-weight: 650; vertical-alignment: center; }
+                        for item in root.gmail-categories : Rectangle {
+                            height: folder-scroll.folder-row-height;
+                            Action {
+                                label: item.name; icon: @image-url("icons/lucide/layout-grid.svg");
+                                active: root.gmail-folder-id == item.id; width: parent.width;
+                                activated => { root.choose-gmail-folder(item.id); }
+                            }
+                        }
+                        if root.gmail-custom-folders.length > 0 : Text { text: "LABELS"; font-size: 10px; height: folder-scroll.labels-heading-height; color: Theme.muted; font-weight: 650; vertical-alignment: center; }
+                        for item in root.gmail-custom-folders : Rectangle {
+                            height: folder-scroll.folder-row-height;
+                            Action {
+                                label: item.name; icon: @image-url("icons/lucide/tag.svg");
+                                active: root.gmail-folder-id == item.id; width: parent.width;
+                                activated => { root.choose-gmail-folder(item.id); }
+                            }
+                        }
+                    }
+                }
+                sidebar-scroller := MacScroller {
+                    x: parent.width - self.width - 1px; y: 2px; height: parent.height - 4px;
+                    always-visible: root.scrollers-always-visible;
+                    viewport-height: folder-scroll.visible-height; content-height: folder-scroll.content-height;
+                    offset <=> root.sidebar-offset;
+                    scroll-started => { root.sidebar-overshoot = 0; }
+                }
+            }
+            VerticalLayout {
+                spacing: 4px; padding-left: root.sidebar-inset; padding-right: root.sidebar-inset;
+                Button { text: root.gmail-syncing ? "Syncing…" : "Sync now"; enabled: !root.gmail-syncing && !root.gmail-busy; clicked => { root.refresh-gmail(); } }
+                Text { text: root.gmail-sync-status; color: Theme.muted; font-size: 11px; wrap: word-wrap; }
+            }
+        }
+    }
+
+    Rectangle {
+        visible: root.mail-active;
+        x: root.sidebar-width; y: root.tab-height; width: root.list-width; height: root.list-height;
+        Rectangle {
+            x: 0px; y: 0px; width: parent.width; height: root.pane-header;
+            Rectangle {
+                x: 13px; y: 13px; width: parent.width - 26px; height: 34px;
+                background: Theme.hover-tint; border-radius: 8px; border-width: 1px;
+                border-color: search-input.has-focus ? Theme.accent : Theme.line;
+                clip: true;
+                Image {
+                    x: 10px; y: (parent.height - self.height) / 2; width: 16px; height: 16px;
+                    source: @image-url("icons/lucide/search.svg"); colorize: Theme.muted;
+                }
+                search-input := TextInput {
+                    x: 34px; y: 0px; width: parent.width - 44px; height: parent.height;
+                    single-line: true; vertical-alignment: center; font-size: 13px;
+                    color: Theme.ink; selection-background-color: Theme.badge;
+                    selection-foreground-color: Theme.ink; text: root.search;
+                    accessible-role: text-input; accessible-label: "Search mail";
+                    accessible-value: self.text;
+                    accessible-action-set-value(value) => { root.search-changed(value); }
+                    edited => { root.search-changed(self.text); }
+                }
+                Text {
+                    visible: search-input.text == "" && !search-input.has-focus;
+                    x: 34px; y: 0px; width: parent.width - 44px; height: parent.height;
+                    text: "Search mail"; color: Theme.muted; font-size: 13px; vertical-alignment: center;
+                }
+            }
+            Rectangle { x: 0px; y: parent.height - 1px; width: parent.width; height: 1px; background: Theme.line; }
+        }
+        list-keys := FocusScope {
+            x: 0px; y: root.pane-header; width: parent.width; height: parent.height - self.y;
+            key-pressed(event) => {
+                if event.text == Key.UpArrow { root.move-selection(-1); return accept; }
+                if event.text == Key.DownArrow { root.move-selection(1); return accept; }
+                if event.text == Key.LeftArrow { root.reveal-swipe(-1); return accept; }
+                if event.text == Key.RightArrow { root.reveal-swipe(1); return accept; }
+                if event.text == Key.Escape && root.swipe-id >= 0 { root.swipe-id = -1; root.swipe-offset = 0; return accept; }
+                return reject;
+            }
+            Rectangle {
+                x: 0px; y: 0px; width: parent.width; height: parent.height;
+                clip: true;
+                mail-list := ListView {
+                    x: 0px; y: root.list-elastic-offset;
+                    width: parent.width - (root.scrollers-always-visible && root.list-scroll-range > 0 ? 14px : 0px);
+                    height: parent.height;
+                    animate y { duration: root.list-springing ? 220ms : 0ms; easing: ease-out; }
+                    horizontal-scrollbar-policy: always-off;
+                    vertical-scrollbar-policy: always-off;
+                    accessible-label: "Messages";
+                    private property <int> message-row-count: max(1, root.messages.length);
+                    private property <bool> show-footer: root.gmail-active &&
+                        (root.gmail-more || (root.gmail-folder-loading && root.messages.length > 0));
+                    for index in self.message-row-count + (self.show-footer ? 1 : 0) : Rectangle {
+                        height: index < root.messages.length ? root.mail-row-height * 1px : 48px;
+                        if index < root.messages.length : MailItem {
+                            x: 0; y: 0; width: parent.width; height: parent.height;
+                            row-data: root.messages[index]; selected: self.row-data.id == root.selected-id;
+                            compact: root.compact; previews: root.previews;
+                            swipe: root.swipe-id == self.row-data.id ? root.swipe-offset * 1px : 0px;
+                            chosen => { list-keys.focus(); root.select-mail(self.row-data.id); }
+                            context-menu(x, y) => { root.show-thread-menu(self.row-data.id, x, y); }
+                            left-action: root.effective-swipe-left; right-action: root.effective-swipe-right;
+                            in-trash: root.folder == 8;
+                            swiped(action) => { root.perform-swipe(self.row-data.id, action); }
+                        }
+                        if index >= mail-list.message-row-count : Button {
+                            x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2;
+                            text: root.gmail-folder-loading ? "Loading…" : "Load older";
+                            enabled: !root.gmail-folder-loading; clicked => { root.load-older-gmail(); }
+                        }
+                        if root.messages.length == 0 && index == 0 : Text {
+                            x: 16px; y: 18px; color: Theme.muted; font-size: 13px;
+                            text: root.gmail-active && root.gmail-folder-loading ? "Loading messages…" : "No messages to show";
+                        }
+                    }
+                }
+                list-scroller := MacScroller {
+                    x: parent.width - self.width - 1px; y: 2px; height: parent.height - 4px;
+                    always-visible: root.scrollers-always-visible;
+                    viewport-height: mail-list.visible-height; content-height: mail-list.content-height;
+                    offset <=> root.list-offset;
+                    scroll-started => { root.list-overshoot = 0; }
+                }
+            }
+        }
+        Rectangle { visible: !root.bottom; x: parent.width - 1px; y: 0px; width: 1px; height: parent.height; background: Theme.line; }
+        Rectangle { visible: root.bottom; x: 0px; y: parent.height - 1px; width: parent.width; height: 1px; background: Theme.line; }
+    }
+    public function reveal-tab(index: int) {
+        let left = index * root.tab-width;
+        let right = left + root.tab-width;
+        tab-strip.content-x = clamp(
+            tab-strip.content-x,
+            min(0px, max(root.tabs-width - tab-strip.content-width, root.tabs-width - right)),
+            min(0px, max(root.tabs-width - tab-strip.content-width, -left))
+        );
+    }
+
+    callback move-selection(int);
+    public function reveal-row(index: int) { mail-list.ensure-row-visible(index, instant); }
+
+    Rectangle {
+        visible: root.mail-active;
+        x: root.reader-x * 1px; y: root.reader-header-y;
+        width: root.reader-width * 1px; height: root.pane-header;
+        if root.selected-id >= 0 : Rectangle {
+            toolbar := HorizontalLayout {
+                private property <int> button-count: root.gmail-active ? (9 + (root.reader-actions.can-snooze ? 1 : 0) + (root.reader-actions.can-change-sender-block ? 1 : 0)) : 10;
+                private property <length> button-gap: clamp((self.width - self.button-count * 25px) / self.button-count, 3px, 9px);
+                private property <length> action-width: min(36px, (self.width - self.button-count * self.button-gap) / self.button-count);
+                x: 9px; y: 15px; width: parent.width - 18px; height: 30px;
+                spacing: self.button-gap;
+                ReaderButton { width: toolbar.action-width; enabled: !root.draft-preparing; description: "Reply"; icon: @image-url("icons/lucide/reply.svg"); activated => { root.start-compose(ComposeMode.reply); } }
+                ReaderButton { width: toolbar.action-width; enabled: !root.draft-preparing; description: "Reply all"; icon: @image-url("icons/lucide/reply-all.svg"); activated => { root.start-compose(ComposeMode.reply-all); } }
+                ReaderButton { width: toolbar.action-width; enabled: !root.draft-preparing; description: "Forward"; icon: @image-url("icons/lucide/forward.svg"); activated => { root.start-compose(ComposeMode.forward); } }
+                ReaderButton { width: toolbar.action-width;
+                    description: root.reader-actions.folder == 6 ? "Move to Inbox" : "Archive";
+                    icon: root.reader-actions.folder == 6 ? @image-url("icons/lucide/inbox.svg") : @image-url("icons/lucide/archive.svg");
+                    enabled: (root.reader-actions.folder == 0 || root.reader-actions.folder == 6)
+                        && (!root.gmail-active || !root.gmail-thread-writing);
+                    activated => { root.toggle-archive(root.selected-id); }
+                }
+                ReaderButton { width: toolbar.action-width;
+                    enabled: !root.gmail-active || !root.gmail-thread-writing;
+                    description: root.reader-actions.starred ? "Unstar" : "Star"; icon: root.reader-actions.starred ? @image-url("icons/lucide/star-solid.svg") : @image-url("icons/lucide/star.svg");
+                    active: root.reader-actions.starred;
+                    fill-when-active: false;
+                    activated => { root.toggle-star(root.selected-id); }
+                }
+                ReaderButton { width: toolbar.action-width;
+                    enabled: !root.gmail-active || !root.gmail-thread-writing;
+                    description: root.reader-actions.unread ? "Mark read" : "Mark unread";
+                    icon: root.reader-actions.unread ? @image-url("icons/lucide/mail-open.svg") : @image-url("icons/lucide/mail.svg");
+                    activated => { root.toggle-read(root.selected-id); }
+                }
+                if root.sample-active : ReaderButton { width: toolbar.action-width;
+                    description: root.reader-actions.folder == 7 ? "Move out of Spam" : "Move to Spam";
+                    icon: @image-url("icons/lucide/ban.svg"); enabled: root.reader-actions.folder != 8;
+                    active: root.reader-actions.folder == 7;
+                    activated => { root.toggle-spam(root.selected-id); }
+                }
+                ReaderButton { width: toolbar.action-width;
+                    private property <bool> restoring: root.gmail-active ? root.gmail-folder-id == "TRASH" : root.reader-actions.folder == 8;
+                    description: restoring ? "Restore thread from Trash" : "Move thread to Trash";
+                    icon: restoring ? @image-url("icons/lucide/undo-2.svg") : @image-url("icons/lucide/trash.svg");
+                    enabled: !root.gmail-active || !root.gmail-thread-writing;
+                    activated => { root.toggle-trash(root.selected-id); }
+                }
+                if root.gmail-active && root.reader-actions.can-change-sender-block : ReaderButton {
+                    width: toolbar.action-width;
+                    description: root.gmail-folder-id == "SPAM" ? "Unblock sender" : "Block sender";
+                    icon: @image-url("icons/lucide/ban.svg");
+                    activated => {
+                        ReaderHint.shown = false;
+                        root.show-sender-actions(self.absolute-position.x / 1px, (self.absolute-position.y + self.height) / 1px);
+                    }
+                }
+                if root.gmail-active && root.reader-actions.can-snooze : ReaderButton {
+                    width: toolbar.action-width;
+                    description: root.reader-actions.snoozed ? "Manage snooze" : "Snooze";
+                    icon: @image-url("icons/lucide/clock.svg");
+                    active: root.reader-actions.snoozed;
+                    fill-when-active: false;
+                    activated => {
+                        ReaderHint.text = "";
+                        ReaderHint.shown = false;
+                        root.open-snooze(root.selected-id, self.absolute-position.x / 1px,
+                            (self.absolute-position.y + self.height) / 1px);
+                    }
+                }
+                ReaderButton { width: toolbar.action-width;
+                    enabled: !root.gmail-active || !root.gmail-thread-writing;
+                    description: "Label message";
+                    icon: root.reader-actions.labels != 0 ? @image-url("icons/lucide/tag-solid.svg") : @image-url("icons/lucide/tag.svg");
+                    active: root.reader-actions.labels != 0;
+                    fill-when-active: false;
+                    activated => {
+                        ReaderHint.text = "";
+                        ReaderHint.shown = false;
+                        root.show-labels(self.absolute-position.x / 1px, self.absolute-position.y / 1px, self.width / 1px, self.height / 1px);
+                    }
+                }
+                Rectangle { horizontal-stretch: 1; }
+                thread := ReaderButton {
+                    width: toolbar.action-width;
+                    description: root.thread-mode == ThreadMode.last ? "Expand only the last message"
+                        : root.thread-mode == ThreadMode.all ? "Expand all messages" : "Collapse all messages";
+                    icon: root.thread-mode == ThreadMode.last ? @image-url("icons/lucide/list-end.svg")
+                        : root.thread-mode == ThreadMode.all ? @image-url("icons/lucide/chevrons-up-down.svg")
+                        : @image-url("icons/lucide/chevrons-down-up.svg");
+                    activated => {
+                        root.clear-reader-focus();
+                        root.thread-mode = root.thread-mode == ThreadMode.last ? ThreadMode.all
+                            : root.thread-mode == ThreadMode.all ? ThreadMode.collapsed : ThreadMode.last;
+                    }
+                }
+            }
+        }
+        Rectangle { x: 0px; y: parent.height - 1px; width: parent.width; height: 1px; background: Theme.line; }
+    }
+
+    if root.remote-banner-height > 0px : Rectangle {
+        x: root.reader-x * 1px; y: root.reader-header-y + root.pane-header;
+        width: root.reader-width * 1px; height: root.remote-banner-height;
+        background: Theme.wash;
+        Action {
+            x: 10px; y: 3px; width: min(parent.width - 20px, 175px); height: 28px;
+            label: root.gmail-remote-loading ? "Loading images…" : "Retry loading images";
+            enabled: !root.gmail-remote-loading;
+            activated => { root.load-remote-images(); }
+        }
+        Rectangle { y: parent.height - 1px; width: parent.width; height: 1px; background: Theme.line; }
+    }
+
+    Text {
+        visible: root.mail-active && root.selected-id < 0;
+        x: root.reader-x * 1px; y: root.reader-y * 1px; width: root.reader-width * 1px; height: root.reader-height * 1px;
+        text: "Select a message to read it here."; horizontal-alignment: center; vertical-alignment: center; color: Theme.muted;
+    }
+
+    TouchArea {
+        visible: root.mail-active && !root.bottom;
+        x: root.sidebar-width + root.list-width - 3px; y: root.tab-height;
+        width: 6px; height: root.height - self.y; mouse-cursor: col-resize;
+        moved => {
+            if self.pressed {
+                root.desired-list-width = clamp(root.list-width + self.mouse-x - self.pressed-x, 235px, root.width - root.sidebar-width - 290px);
+            }
+        }
+    }
+
+    if root.active-tab == 2 : Rectangle {
+        x: 0px; y: root.tab-height; width: root.settings-sidebar-width; height: root.height - self.y;
+        background: Theme.surface;
+        Rectangle { x: parent.width - 1px; width: 1px; background: Theme.line; }
+        VerticalLayout {
+            padding-top: 18px; padding-left: 13px; padding-right: 13px; spacing: 5px;
+            alignment: start;
+            Action {
+                label: "Accounts"; icon: @image-url("icons/lucide/circle-user.svg"); height: 36px;
+                active: root.settings-page == SettingsPage.accounts;
+                activated => { root.show-settings-page(SettingsPage.accounts); }
+            }
+            Action {
+                label: "User Interface"; icon: @image-url("icons/lucide/palette.svg"); height: 36px;
+                active: root.settings-page == SettingsPage.appearance;
+                activated => { root.show-settings-page(SettingsPage.appearance); }
+            }
+            Action {
+                label: "About"; icon: @image-url("icons/lucide/mail.svg"); height: 36px;
+                active: root.settings-page == SettingsPage.about;
+                activated => { root.show-settings-page(SettingsPage.about); }
+            }
+        }
+    }
+
+    if root.active-tab == 2 && !root.gmail-credential-editor
+        && root.settings-page == SettingsPage.accounts : accounts-scroll := ScrollView {
+        x: root.settings-sidebar-width; y: root.tab-height;
+        width: root.width - self.x; height: root.height - self.y;
+        horizontal-scrollbar-policy: always-off;
+        content-width: self.width;
+        content-height: settings-content.preferred-height;
+        settings-content := VerticalLayout {
+            width: parent.content-width;
+            padding-top: 24px; padding-bottom: 28px;
+            padding-left: root.tab-content-inset; padding-right: root.tab-content-inset;
+            spacing: 16px;
+            SettingsRow {
+                title: "Default email app";
+                subtitle: root.default-mail-status == DefaultMailStatus.is-default
+                    ? "GrapeMail opens email links on this Mac."
+                    : root.default-mail-pending
+                    ? "Waiting for macOS to confirm the change."
+                    : root.default-mail-status == DefaultMailStatus.needs-bundle
+                    ? "Open GrapeMail.app to set it as the default."
+                    : root.default-mail-error || root.default-mail-status == DefaultMailStatus.manual
+                    ? "You can choose GrapeMail in Mail → Settings → General → Default email reader."
+                    : "Open email links from other apps in a new Composer tab.";
+                if root.default-mail-status == DefaultMailStatus.available : Action {
+                    cross-axis-self-alignment: center;
+                    label: root.default-mail-pending ? "Waiting…" : "Make Default";
+                    icon: @image-url("icons/lucide/mail.svg");
+                    width: 132px; height: 34px; outlined: true; centered: true;
+                    enabled: !root.default-mail-pending;
+                    activated => { root.make-default-mail-app(); }
+                }
+                if root.default-mail-status == DefaultMailStatus.is-default : Text {
+                    cross-axis-self-alignment: center;
+                    text: "Current default"; color: Theme.muted; font-size: 12px;
+                }
+            }
+            Rectangle { height: 1px; background: Theme.line; }
+            if root.gmail-status != "" || root.gmail-count == 0 : Text {
+                text: root.gmail-status == "" ? "Connect a Gmail account to sync your inbox." : root.gmail-status;
+                color: Theme.muted; font-size: 13px; wrap: word-wrap;
+            }
+            if root.gmail-status == "" && root.gmail-count != 0 : SettingsRow {
+                title: "Sync interval";
+                subtitle: "Applies to all Gmail accounts. At five minutes or longer, GrapeMail also checks when your Mac wakes.";
+                SettingsPicker {
+                    cross-axis-self-alignment: center;
+                    label: "Check for new mail"; choices: SyncChoices.labels;
+                    current-index: SyncChoices.index(root.sync-interval);
+                    selected(index) => { root.sync-interval = SyncChoices.intervals[index]; }
+                }
+            }
+            if root.gmail-status == "" && root.gmail-count != 0 : Rectangle { height: 1px; background: Theme.line; }
+            for entry in root.settings-accounts : account-card := Rectangle {
+                border-width: 1px; border-color: Theme.line; border-radius: 10px;
+                VerticalLayout {
+                    padding: 1px;
+                    SettingsAccountHeader {
+                        account: entry;
+                        expanded: entry.key == root.account-details-key;
+                        toggled => {
+                            root.toggle-account-details(entry.key);
+                            accounts-scroll.content-y = -clamp(min(-accounts-scroll.content-y, account-card.y),
+                                0px, max(0px, accounts-scroll.content-height - accounts-scroll.visible-height));
+                        }
+                    }
+                    
+                    if entry.key == root.account-details-key : VerticalLayout {
+                        padding-left: 16px; padding-right: 16px; padding-bottom: 16px;
+                        spacing: 14px;
+                        Rectangle { height: 1px; background: Theme.line; }
+                        SettingsRow {
+                            title: "Sync status";
+                            subtitle: root.account-details.status + " • " + root.account-details.last-sync;
+                                HorizontalLayout {
+                                spacing: 8px; alignment: start;
+                                Action {
+                                    label: root.account-details.syncing ? "Syncing…" : "Sync now"; width: 100px; outlined: true; centered: true;
+                                    enabled: !root.account-details.syncing && !root.account-details.busy && !root.gmail-busy;
+                                    activated => { root.sync-account(); }
+                                }
+                                Action {
+                                    label: "Reconnect"; width: 108px; outlined: true; centered: true;
+                                    enabled: root.gmail-configured && !root.account-details.syncing && !root.account-details.busy && !root.gmail-busy;
+                                    activated => { root.reconnect-account(); }
+                                }
+                                /* Action {
+                                    label: "Open mailbox"; icon: @image-url("icons/lucide/inbox.svg");
+                                    width: 139px; outlined: true; centered: true;
+                                    activated => { root.select-tab(root.account-details-key); }
+                                } */
+                            }
+                        }
+                        Rectangle { height: 1px; background: Theme.line; }
+                        SettingsRow {
+                            title: "Display name";
+                            subtitle: "To be used in tabs and the account picker. Leave blank to use the default name from Google.";
+                                LineEdit {
+                                    text <=> root.account-name-input;
+                                    placeholder-text: root.account-details.google-name;
+                                    accessible-label: "Local display name";
+                                    enabled: !root.account-details.busy && !root.gmail-busy;
+                                    /* horizontal-stretch: 1; */
+                                    width: 200px;
+                                    accepted(value) => { root.save-account-name(value); }
+                                }
+                        }
+                        Rectangle { height: 1px; background: Theme.line; }
+                        SettingsRow {
+                            title: "Notifications for new emails";
+                            subtitle: account-sound.preview-failed ? "Could not play the sound."
+                                : "Show macOS notifications for new unread Inbox mail.";
+                            account-sound := SettingsPicker {
+                                property <bool> preview-failed;
+                                label: "Notifications for new emails";
+                                enabled: !root.account-details.busy && !root.gmail-busy;
+                                cross-axis-self-alignment: center;
+                                width: 166px;
+                                choices: NotificationSoundChoices.labels;
+                                current-index: NotificationSoundChoices.index(root.account-details.notification-sound);
+                                selected(index) => {
+                                    let choice = NotificationSoundChoices.sounds[index];
+                                    self.preview-failed = !root.preview-notification-sound(choice);
+                                    root.set-account-notification-sound(choice);
+                                }
+                            }
+                        }
+                        if root.account-details.notification-sound != NotificationSound.no-notification
+                            && root.notification-permission-hint != "" : Text {
+                            text: root.notification-permission-hint; color: Theme.muted; font-size: 13px; wrap: word-wrap;
+                        }
+                        if root.account-details.notification-sound != NotificationSound.no-notification
+                            && root.account-details.notification-sound != NotificationSound.no-sound
+                            && root.notification-permission-hint == "" && root.notification-sound-disabled : Text {
+                            text: "Enable Play sound for notification in System Settings → Notifications → GrapeMail.";
+                            color: Theme.muted; font-size: 13px; wrap: word-wrap;
+                        }
+                        Rectangle { height: 1px; background: Theme.line; }
+                        SettingsRow {
+                            title: "Blocked senders";
+                            subtitle: "Manage addresses blocked for this account.";
+                            Action {
+                                label: "Manage"; width: 100px; outlined: true; centered: true;
+                                cross-axis-self-alignment: center;
+                                activated => {
+                                    root.blocked-senders-status = "";
+                                    root.blocked-senders-open = true;
+                                }
+                            }
+                        }
+                        Rectangle { height: 1px; background: Theme.line; }
+                        if root.account-details.error != "" : Text {
+                            text: root.account-details.error; color: Theme.danger; wrap: word-wrap; font-size: 13px;
+                        }
+                        SettingsRow {
+                            title: "Remove from GrapeMail";
+                            subtitle: root.account-remove-confirming
+                                    ? "Remove " + root.account-details.email + " from this Mac? Your mail still stays in Gmail."
+                                    : "Remove this account’s cached mail and saved sign-in from this Mac.";
+                                HorizontalLayout {
+                                spacing: 8px; alignment: center;
+                                Action {
+                                    label: root.account-remove-confirming ? "Remove account" : "Remove from GrapeMail";
+                                    icon: @image-url("icons/lucide/trash.svg"); width: root.account-remove-confirming ? 158px : 192px; destructive: true; outlined: true; centered: true;
+                                    enabled: !root.account-details.busy && !root.gmail-busy;
+                                    activated => {
+                                        if root.account-remove-confirming { root.remove-account(); }
+                                        else { root.account-remove-confirming = true; }
+                                    }
+                                }
+                                if root.account-remove-confirming : Action {
+                                    label: "Cancel"; width: 88px; outlined: true; centered: true;
+                                    icon: @image-url("icons/lucide/x.svg");
+                                    enabled: !root.account-details.busy;
+                                    activated => { root.account-remove-confirming = false; }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            if root.sample-mode : SettingsCard {
+                heading: "Sample accounts";
+                LineEdit { text: root.personal-name; placeholder-text: "Personal account display name"; accessible-label: "Personal account display name"; edited(value) => { root.rename(0, value); } }
+                LineEdit { text: root.work-name; placeholder-text: "Work account display name"; accessible-label: "Work account display name"; edited(value) => { root.rename(1, value); } }
+                Button { text: root.delivery-pending ? "New sample mail in 3 seconds…" : "Simulate new mail"; enabled: !root.delivery-pending; clicked => { root.simulate-mail(); } }
+            }
+            HorizontalLayout {
+                spacing: 8px;
+                alignment: end;
+                if root.gmail-configured : Action {
+                    label: "Add Gmail account"; icon: @image-url("icons/lucide/plus.svg");
+                    width: 158px; height: 34px; primary: true; centered: true; enabled: !root.gmail-busy;
+                    activated => { root.connect-gmail(); }
+                }
+                Action {
+                    label: root.gmail-configured ? "Edit credentials" : "Enter credentials";
+                    icon: @image-url("icons/lucide/settings.svg");
+                    width: 155px; height: 34px; outlined: root.gmail-configured; primary: !root.gmail-configured;
+                    centered: true; enabled: !root.gmail-busy;
+                    activated => {
+                        root.account-details-key = -1;
+                        root.account-remove-confirming = false;
+                        root.gmail-credential-error = "";
+                        root.gmail-credential-editor = true;
+                    }
+                }
+            }
+        }
+    }
+
+    if root.active-tab == 2 && root.settings-page == SettingsPage.appearance : ScrollView {
+        x: root.settings-sidebar-width; y: root.tab-height;
+        width: root.width - self.x; height: root.height - self.y;
+        horizontal-scrollbar-policy: always-off;
+        content-width: self.width;
+        content-height: appearance-content.preferred-height;
+        appearance-content := VerticalLayout {
+            width: parent.content-width;
+            padding-top: 24px; padding-bottom: 28px;
+            padding-left: root.tab-content-inset; padding-right: root.tab-content-inset;
+            spacing: 16px;
+            SettingsRow {
+                title: "Color mode";
+                subtitle: "Choose a light or dark interface.";
+                SettingsPicker {
+                    cross-axis-self-alignment: center;
+                    label: "Color mode"; choices: ["Light", "Dark"]; current-index: root.dark ? 1 : 0;
+                    selected(index) => { root.dark = index == 1; }
+                }
+            }
+            Rectangle { height: 1px; background: Theme.line; }
+            SettingsRow {
+                title: "Accent color";
+                subtitle: "Colors for buttons, selections, and unread badges.";
+                HorizontalLayout {
+                    alignment: end; spacing: 4px;
+                    for label[index] in Theme.accent-names : AccentSwatch {
+                        name: label; fill: Theme.accent-swatches[index]; selected: root.accent-index == index;
+                        chosen => { root.accent-index = index; }
+                    }
+                }
+            }
+            Rectangle { height: 1px; background: Theme.line; }
+            SettingsRow {
+                title: "Show Dock badge";
+                subtitle: root.show-dock-badge && !root.dock-badge-allowed && !root.dock-badge-needs-request
+                    ? "Allow Badge application icon in System Settings → Notifications → GrapeMail."
+                    : "Show the total unread count across all Gmail accounts.";
+                SettingsToggle {
+                    label: "Show Dock badge"; checked: root.show-dock-badge; switch-style: true;
+                    cross-axis-self-alignment: center;
+                    toggled(value) => {
+                        root.show-dock-badge = value;
+                        if value && root.dock-badge-needs-request { root.allow-dock-badge(); }
+                    }
+                }
+            }
+            Rectangle { height: 1px; background: Theme.line; }
+            SettingsRow {
+                title: "Compact message list";
+                subtitle: "Show more messages with shorter rows.";
+                SettingsToggle {
+                    label: "Compact message list"; checked: root.compact;
+                    cross-axis-self-alignment: center;  switch-style: true;
+                    toggled(value) => { root.compact = value; }
+                }
+            }
+            Rectangle { height: 1px; background: Theme.line; }
+            SettingsRow {
+                title: "Message previews";
+                subtitle: "Show the first line of each message in the list.";
+                SettingsToggle {
+                    label: "Show message previews"; checked: root.previews; switch-style: true;
+                    cross-axis-self-alignment: center;
+                    toggled(value) => { root.previews = value; }
+                }
+            }
+            Rectangle { height: 1px; background: Theme.line; }
+            SettingsRow {
+                title: "Open new messages in";
+                subtitle: "Choose how New Mail and ⌘N open the Composer.";
+                SettingsPicker {
+                    cross-axis-self-alignment: center;
+                    label: "Open new messages in"; choices: ["New tab", "Dialog"];
+                    current-index: root.compose-in-dialog ? 1 : 0;
+                    selected(index) => { root.compose-in-dialog = index == 1; }
+                }
+            }
+            Rectangle { height: 1px; background: Theme.line; }
+            SettingsRow {
+                title: "Undo Send";
+                subtitle: "Time to cancel after you press Send.";
+                SettingsPicker {
+                    cross-axis-self-alignment: center;
+                    label: "Undo Send"; choices: UndoSendChoices.labels;
+                    current-index: UndoSendChoices.index(root.undo-send-delay);
+                    selected(index) => { root.undo-send-delay = UndoSendChoices.delays[index]; }
+                }
+            }
+            Rectangle { height: 1px; background: Theme.line; }
+            SettingsRow {
+                title: "Reading pane";
+                subtitle: "Place the open thread beside or below the message list.";
+                SettingsPicker {
+                    cross-axis-self-alignment: center;
+                        label: "Reading pane"; choices: ["Beside", "Below"]; current-index: root.bottom ? 1 : 0;
+                    selected(index) => { root.bottom = index == 1; }
+                }
+            }
+            Rectangle { height: 1px; background: Theme.line; }
+            SettingsRow {
+                title: "Swipe left to right";
+                subtitle: "Choose the action revealed by a left-to-right swipe on a thread.";
+                SettingsPicker {
+                    width: 216px; cross-axis-self-alignment: center;
+                    label: "Swipe right"; choices: SwipeChoices.labels; current-index: SwipeChoices.index(root.swipe-right);
+                    selected(index) => { root.swipe-right = SwipeChoices.actions[index]; }
+                }
+            }
+            Rectangle { height: 1px; background: Theme.line; }
+            SettingsRow {
+                title: "Swipe right to left";
+                subtitle: "Choose the action revealed by a right-to-left swipe on a thread.";
+                SettingsPicker {
+                    width: 216px; cross-axis-self-alignment: center;
+                    label: "Swipe left"; choices: SwipeChoices.labels; current-index: SwipeChoices.index(root.swipe-left);
+                    selected(index) => { root.swipe-left = SwipeChoices.actions[index]; }
+                }
+            }
+        }
+    }
+
+    if root.about-visible : VerticalLayout {
+        x: root.settings-sidebar-width; y: root.tab-height;
+        width: root.width - self.x; height: root.height - self.y;
+        padding-top: 40px; spacing: 12px; alignment: start;
+        HorizontalLayout {
+            alignment: center;
+            Image { width: 96px; height: 96px; source: @image-url("icons/GrapeMail.png"); accessible-role: none; }
+        }
+        Text { text: "GrapeMail"; color: Theme.ink; font-size: 24px; font-weight: 700; horizontal-alignment: center; }
+        Text {
+            text: "Version " + root.about-version + (root.about-build == "" ? "" : " (Build " + root.about-build + ")");
+            color: Theme.muted; font-size: 13px; horizontal-alignment: center;
+        }
+        HorizontalLayout {
+            alignment: center; spacing: 8px;
+            Action {
+                label: "GitHub repository"; width: 142px; centered: true;
+                icon: @image-url("icons/lucide/arrow-up-right.svg");
+                activated => { root.open-about-link(AboutLink.repository); }
+            }
+            Action {
+                label: "YUH APPS"; width: 142px; centered: true;
+                icon: @image-url("icons/lucide/arrow-up-right.svg");
+                activated => { root.open-about-link(AboutLink.yuhapps); }
+            }
+            Action {
+                label: "GPLv3 license"; width: 121px; centered: true;
+                icon: @image-url("icons/lucide/arrow-up-right.svg");
+                activated => { root.open-about-link(AboutLink.license); }
+            }
+        }
+    }
+
+    if root.active-tab == 2 && root.gmail-credential-editor : ScrollView {
+        x: root.settings-sidebar-width; y: root.tab-height;
+        width: root.width - self.x; height: root.height - self.y;
+        horizontal-scrollbar-policy: always-off;
+        content-width: self.width;
+        content-height: credential-content.preferred-height;
+        credential-content := VerticalLayout {
+            width: parent.content-width;
+            padding-top: 24px; padding-bottom: 28px;
+            padding-left: root.tab-content-inset; padding-right: root.tab-content-inset;
+            spacing: 16px;
+            Text { text: "Gmail credentials"; color: Theme.ink; font-size: 20px; font-weight: 700; }
+            SettingsCard {
+                heading: "Google OAuth";
+                Text { text: "Enter the client ID and secret from your Google Desktop app OAuth client."; color: Theme.muted; wrap: word-wrap; font-size: 12px; }
+                Text { text: "Client ID"; color: Theme.ink; font-size: 13px; }
+                HorizontalLayout {
+                    spacing: 8px;
+                    client-id := LineEdit { accessible-label: "Google OAuth client ID"; enabled: !root.gmail-busy; }
+                    Button {
+                        text: "Paste"; accessible-label: "Paste Google OAuth client ID"; width: 65px;
+                        enabled: !root.gmail-busy;
+                        clicked => {
+                            let value = root.read-credential-clipboard();
+                            if value != "" { client-id.text = value; }
+                        }
+                    }
+                }
+                Text { text: "Client secret"; color: Theme.ink; font-size: 13px; }
+                HorizontalLayout {
+                    spacing: 8px;
+                    Rectangle {
+                        height: 29px;
+                        border-width: 1px; border-radius: 5px;
+                        border-color: client-secret.has-focus ? Theme.ink : Theme.line;
+                        background: Theme.surface;
+                        clip: true;
+                        client-secret := TextInput {
+                            x: 8px; width: parent.width - 16px; height: parent.height;
+                            single-line: true; vertical-alignment: center; font-size: 13px;
+                            color: Theme.ink; selection-background-color: Theme.badge;
+                            selection-foreground-color: Theme.ink;
+                            accessible-role: text-input;
+                            accessible-label: "Google OAuth client secret";
+                            accessible-value: "";
+                            input-type: InputType.password;
+                            enabled: !root.gmail-busy;
+                        }
+                    }
+                    Button {
+                        text: "Paste"; accessible-label: "Paste Google OAuth client secret"; width: 65px;
+                        enabled: !root.gmail-busy;
+                        clicked => {
+                            let value = root.read-credential-clipboard();
+                            if value != "" { client-secret.text = value; }
+                        }
+                    }
+                }
+                if root.gmail-credential-error != "" : Text { text: root.gmail-credential-error; color: Theme.muted; wrap: word-wrap; font-size: 12px; }
+                HorizontalLayout {
+                    spacing: 8px; alignment: start;
+                    Button {
+                        text: "Save to Keychain";
+                        enabled: !root.gmail-busy && client-id.text != "" && client-secret.text != "";
+                        clicked => { root.save-gmail-credentials(client-id.text, client-secret.text); }
+                    }
+                    Button { text: "Cancel"; enabled: !root.gmail-busy; clicked => { root.gmail-credential-editor = false; } }
+                }
+            }
+            SettingsCard {
+                heading: "Set up your Google Cloud project";
+                GmailSetupStep {
+                    heading: "1. Create a project";
+                    instructions: "Sign in to Google Cloud Console, choose New Project, and give it a name such as GrapeMail. Select that project for the rest of the setup.";
+                    GmailSetupButton { label: "Create project"; activated => { root.open-gmail-setup-link(project); } }
+                }
+                GmailSetupStep {
+                    heading: "2. Enable the Gmail API";
+                    instructions: "In APIs & Services → Library, search for Gmail API and enable it in your project.";
+                    GmailSetupButton { label: "Open API Library"; activated => { root.open-gmail-setup-link(library); } }
+                }
+                GmailSetupStep {
+                    heading: "3. Set up the consent screen";
+                    instructions: "In Google Auth Platform → Branding, click Get started and enter an app name, a support email, and a contact email. Choose External if you’ll connect more than one personal Gmail account. In Data Access, add https://mail.google.com/ for Gmail access, including permanent deletion.";
+                    GmailSetupButton { label: "Open Branding"; activated => { root.open-gmail-setup-link(branding); } }
+                }
+                GmailSetupStep {
+                    heading: "4. Choose how your accounts sign in";
+                    instructions: "For a trial, keep the External app in Testing and add each Gmail address under Audience → Test users. Test access expires after seven days. For regular use across your accounts, choose Audience → Publish app to switch to In production. Google may require verification depending on how you share the app and which permissions it uses.";
+                    HorizontalLayout {
+                        alignment: start; spacing: 4px;
+                        GmailSetupButton { label: "Open Audience"; activated => { root.open-gmail-setup-link(audience); } }
+                        GmailSetupButton { label: "Google’s publishing guide"; activated => { root.open-gmail-setup-link(publishing-help); } }
+                    }
+                }
+                GmailSetupStep {
+                    heading: "5. Create a Desktop app client";
+                    instructions: "In Google Auth Platform → Clients, choose Create client, select Desktop app, and name it. Paste the client ID and secret above and choose Save to Keychain. Then use Add Gmail account for each address. They can all use the same client.";
+                    GmailSetupButton { label: "Open OAuth Clients"; activated => { root.open-gmail-setup-link(clients); } }
+                }
+            }
+        }
+    }
+
+
+    Rectangle {
+        visible: root.composer-tab-active;
+        x: root.tab-content-inset; y: root.tab-height + 26px; width: root.width - 2 * root.tab-content-inset; height: root.height - self.y - 26px;
+        tab-fields := ComposeFields {
+            heading: root.draft-sender-selectable ? root.draft-title : root.compose-heading;
+            to <=> root.draft-to; subject <=> root.draft-subject;
+            saved <=> root.draft-saved;
+            gmail: root.draft-gmail; sending: root.draft-sending || root.draft-capturing; send-error: root.draft-send-error;
+            undo-seconds: root.draft-undo-seconds; on-disk: root.draft-on-disk;
+            cc <=> root.draft-cc; bcc <=> root.draft-bcc; show-bcc <=> root.draft-show-bcc;
+            active-view: root.composer-tab-active && !root.composer;
+            threaded: root.draft-threaded; attachments: root.draft-attachments;
+            files: root.draft-files; loading-files: root.draft-loading-files; file-error: root.draft-file-error;
+            editor-ready: root.draft-editor-ready; can-send: root.draft-can-send;
+            show-sender-picker: root.draft-sender-selectable;
+            sender-choices: root.draft-sender-choices; sender-index: root.draft-sender-index;
+            dismiss-sender-menu: root.dismiss-sender-menu;
+            open-sender-menu: root.open-sender-menu;
+            mailto-pending: root.draft-mailto-pending;
+            choose-sender(index) => { root.choose-draft-sender(index); }
+            attach => { root.attach-draft-files(); }
+            remove-file(index) => { root.remove-draft-file(index); }
+            send => { root.send-gmail-draft(); }
+            save-draft => { root.save-composer-draft(); }
+            undo-send => { root.undo-send(); }
+            discard => { root.discard-draft(); }
+        }
+    }
+
+    if root.active-tab == -1 && root.gmail-count == 0 && !root.sample-mode : Rectangle {
+        y: root.tab-height; width: parent.width; height: parent.height - self.y;
+        VerticalLayout {
+            width: min(parent.width - 40px, 440px);
+            height: self.preferred-height;
+            x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2;
+            spacing: 14px;
+            if root.gmail-starting : Text {
+                text: "Loading accounts…"; color: Theme.muted; font-size: 14px; horizontal-alignment: center;
+            }
+            if !root.gmail-starting : HorizontalLayout {
+                alignment: center;
+                Image {
+                    width: 96px; height: 96px;
+                    source: @image-url("icons/GrapeMail.png");
+                }
+            }
+            if !root.gmail-starting : Text {
+                text: "Welcome to GrapeMail"; color: Theme.ink; font-size: 28px; font-weight: 650;
+                horizontal-alignment: center; wrap: word-wrap;
+            }
+            if !root.gmail-starting : Text {
+                text: "Connect a Gmail account to start reading and sending mail.";
+                font-size: 14px; color: Theme.muted; horizontal-alignment: center; wrap: word-wrap;
+            }
+            if !root.gmail-starting : HorizontalLayout {
+                alignment: center;
+                Action {
+                    label: root.gmail-configured ? "Connect Gmail" : "Set up Gmail";
+                    height: 38px; width: 166px; primary: true; centered: true; enabled: !root.gmail-busy;
+                    activated => {
+                        if root.gmail-configured {
+                            root.connect-gmail();
+                        } else {
+                            root.select-tab(2);
+                            root.show-settings-page(SettingsPage.accounts);
+                            root.gmail-credential-error = "";
+                            root.gmail-credential-editor = true;
+                        }
+                    }
+                }
+            }
+            if !root.gmail-starting && root.gmail-status != "" : Text {
+                text: root.gmail-status; font-size: 13px; color: Theme.muted;
+                horizontal-alignment: center; wrap: word-wrap;
+            }
+        }
+    }
+
+    Rectangle {
+        visible: root.active-tab == -1 && (root.gmail-count > 0 || root.sample-mode);
+        x: 36px; y: root.tab-height + 28px; width: 300px; height: 110px;
+        VerticalLayout {
+            spacing: 12px;
+            Text { text: "No open tabs"; font-size: 22px; font-weight: 650; color: Theme.ink; }
+            Action {
+                label: root.accounts.length == 0 ? "Set up Gmail" : "Open an account tab";
+                primary: true;
+                activated => { if root.accounts.length == 0 { root.select-tab(2); } else { root.picker = true; } }
+            }
+        }
+    }
+
+    Rectangle {
+        visible: root.picker;
+        x: min(root.width - 280px, root.traffic-light-space + root.tabs-width); y: root.tab-height + 2px;
+        width: 270px;
+        private property <length> menu-height: 14px + 32px * (root.accounts.length + 1 + (root.can-reopen-draft ? 1 : 0));
+        height: min(menu-height, root.height - self.y - 10px);
+        border-width: 1px; border-color: Theme.line; border-radius: 8px; background: Theme.surface;
+        ScrollView {
+            width: parent.width; height: parent.height; content-height: parent.menu-height;
+            horizontal-scrollbar-policy: always-off;
+            VerticalLayout {
+                height: parent.content-height;
+                padding: 6px; spacing: 2px;
+                for item in root.accounts : Action { label: item.name; activated => { root.select-tab(item.key); } }
+                if root.can-reopen-draft : Action { label: "Resume draft"; activated => { root.reopen-draft(); } }
+                Action { label: "Gmail account settings"; activated => { root.show-settings-page(SettingsPage.accounts); root.select-tab(2); } }
+            }
+        }
+    }
+
+    Rectangle {
+        visible: root.composer;
+        background: #00000070;
+        TouchArea {}
+        Rectangle {
+            x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2;
+            width: min(620px, parent.width - 44px); height: min(505px, parent.height - 38px);
+            border-radius: 13px; border-color: Theme.composer-line; border-width: 1px; background: Theme.composer-surface;
+            VerticalLayout {
+                padding: 17px; spacing: 9px;
+                HorizontalLayout {
+                    Text {
+                        text: root.compose-heading; color: Theme.composer-ink; font-size: 19px; font-weight: 700;
+                        horizontal-stretch: 1; vertical-alignment: center; wrap: word-wrap;
+                    }
+                    ComposerButton {
+                        label: "Move to new tab";
+                        icon: @image-url("icons/lucide/arrow-up-right.svg"); width: 150px;
+                        enabled: !root.draft-sending && !root.draft-capturing;
+                        activated => { root.tab-compose(); }
+                    }
+                }
+                dialog-fields := ComposeFields {
+                    show-title: false;
+                    to <=> root.draft-to; subject <=> root.draft-subject; saved <=> root.draft-saved;
+                    vertical-stretch: 1;
+                    gmail: root.draft-gmail; sending: root.draft-sending || root.draft-capturing; send-error: root.draft-send-error;
+                    undo-seconds: root.draft-undo-seconds; on-disk: root.draft-on-disk;
+                    cc <=> root.draft-cc; bcc <=> root.draft-bcc; show-bcc <=> root.draft-show-bcc;
+                    active-view: root.composer;
+                    threaded: root.draft-threaded; attachments: root.draft-attachments;
+                    files: root.draft-files; loading-files: root.draft-loading-files; file-error: root.draft-file-error;
+                    editor-ready: root.draft-editor-ready; can-send: root.draft-can-send;
+                    mailto-pending: root.draft-mailto-pending;
+                    attach => { root.attach-draft-files(); }
+                    remove-file(index) => { root.remove-draft-file(index); }
+                    send => { root.send-gmail-draft(); }
+                    save-draft => { root.save-composer-draft(); }
+                    undo-send => { root.undo-send(); }
+                    discard => { root.discard-draft(); }
+                }
+            }
+        }
+    }
+    if root.blocked-senders-open && root.active-tab == 2 : Rectangle {
+        background: #00000066;
+        TouchArea {}
+        FocusScope {
+            init => { self.focus(); }
+            key-pressed(event) => {
+                if event.text == Key.Escape {
+                    root.blocked-senders-open = false;
+                    return accept;
+                }
+                return reject;
+            }
+        }
+        Rectangle {
+            width: min(500px, parent.width - 44px); height: senders-card.preferred-height;
+            x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2;
+            border-radius: 13px; border-width: 1px; border-color: Theme.line; background: Theme.surface;
+            senders-card := VerticalLayout {
+                padding: 20px; spacing: 12px;
+                Text { text: "Blocked senders"; color: Theme.ink; font-size: 19px; font-weight: 700; }
+                if root.blocked-senders.length == 0 : Text { text: "No blocked senders."; color: Theme.muted; font-size: 13px; }
+                if root.blocked-senders.length > 0 : ScrollView {
+                    height: min(228px, root.blocked-senders.length * 38px);
+                    horizontal-scrollbar-policy: always-off;
+                    VerticalLayout {
+                        width: parent.visible-width;
+                        for sender in root.blocked-senders : HorizontalLayout {
+                            height: 38px; spacing: 10px;
+                            Text { text: sender; color: Theme.ink; font-size: 13px; vertical-alignment: center; overflow: elide; horizontal-stretch: 1; }
+                            Action {
+                                label: "Unblock"; accessible-label: "Unblock " + sender;
+                                width: 90px; height: 32px; centered: true; outlined: true;
+                                activated => { root.unblock-account-sender(sender); }
+                            }
+                        }
+                    }
+                }
+                if root.blocked-senders-status != "" : Text {
+                    text: root.blocked-senders-status; color: Theme.muted; font-size: 12px; wrap: word-wrap;
+                }
+                HorizontalLayout {
+                    alignment: end;
+                    ComposerButton { label: "Done"; width: 82px; activated => { root.blocked-senders-open = false; } }
+                }
+            }
+        }
+    }
+    if root.empty-folder-name != "" : Rectangle {
+        background: #20183170;
+        TouchArea {}
+        keys := FocusScope {
+            init => { self.focus(); }
+            key-pressed(event) => {
+                if event.text == Key.Escape || event.text == Key.Return {
+                    root.confirm-empty-folder(false);
+                    return accept;
+                }
+                return reject;
+            }
+        }
+        Rectangle {
+            width: min(430px, parent.width - 44px); height: dialog-content.preferred-height;
+            x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2;
+            border-radius: 13px; border-width: 1px; border-color: Theme.line; background: Theme.surface;
+            dialog-content := VerticalLayout {
+                padding: 20px; spacing: 14px;
+                HorizontalLayout {
+                    spacing: 9px;
+                    Image { source: @image-url("icons/lucide/trash.svg"); colorize: Theme.danger; width: 19px; height: 19px; }
+                    Text { text: "Empty " + root.empty-folder-name + "?"; color: Theme.ink; font-size: 19px; font-weight: 700; }
+                }
+                Text {
+                    text: "This permanently deletes every message in " + root.empty-folder-name + " for " + root.empty-folder-account + ". You can’t undo this.";
+                    color: Theme.muted; font-size: 13px; wrap: word-wrap;
+                }
+                HorizontalLayout {
+                    alignment: end; spacing: 8px;
+                    ComposerButton { label: "Cancel"; width: 82px; activated => { root.confirm-empty-folder(false); } }
+                    ComposerButton {
+                        label: "Delete Permanently"; width: 168px; destructive: true;
+                        icon: @image-url("icons/lucide/trash.svg");
+                        activated => { root.confirm-empty-folder(true); }
+                    }
+                }
+            }
+        }
+    }
+    Timer {
+        interval: 420ms;
+        running: ReaderHint.text != "" && !ReaderHint.shown;
+        triggered => { ReaderHint.shown = true; }
+    }
+    if ReaderHint.shown && ReaderHint.text != "" : Rectangle {
+        width: hint.preferred-width + 16px; height: 24px;
+        x: clamp(ReaderHint.center - self.width / 2, 4px, root.width - self.width - 4px);
+        y: ReaderHint.top - self.height - 5px;
+        border-radius: 5px; background: Theme.ink;
+        hint := Text {
+            text: ReaderHint.text; color: Theme.surface; font-size: 11px;
+            horizontal-alignment: center; vertical-alignment: center;
+        }
+    }
+
+}

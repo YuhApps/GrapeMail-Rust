@@ -1,0 +1,31 @@
+html, body { margin: 0; height: 100%; overflow: hidden; background: transparent; }
+body { box-sizing: border-box; padding: 8px; }
+.mail-menu {
+    max-width: 100%;
+    --menu-line: #e4deec; --menu-panel: #fff; --menu-ink: #252039; color-scheme: light;
+}
+.mail-menu[data-dark="true"] {
+    --menu-line: #463d57; --menu-panel: #242032; --menu-ink: #f1ecfb; color-scheme: dark;
+}
+
+.snooze-menu { width: 248px; }
+.snooze-current {
+    margin: 0; padding: 5px 8px; height: 26px; box-sizing: border-box;
+    font: 12px "Google Sans Flex", system-ui; opacity: .75;
+}
+.snooze-chevron { margin-left: auto; font-size: 16px; line-height: 1; }
+button[aria-expanded="true"] > .snooze-chevron { transform: rotate(90deg); }
+.snooze-form { display: grid; gap: 8px; margin: 2px 0 4px; padding: 7px 8px; font: 12px "Google Sans Flex", system-ui; }
+.snooze-form[hidden] { display: none; }
+.snooze-fields { display: grid; grid-template-columns: 1.35fr 1fr; gap: 8px; }
+.snooze-form label { display: grid; gap: 4px; min-width: 0; }
+.snooze-form input {
+    box-sizing: border-box; width: 100%; padding: 6px 8px; border: 1px solid var(--menu-line);
+    border-radius: 5px; background: var(--menu-panel); color: inherit; font: inherit;
+}
+.snooze-form button { width: auto; justify-self: end; border: 1px solid var(--menu-line); }
+.snooze-error { margin: 0; color: light-dark(#ad293a, #ff9da8); }
+.snooze-error:empty { display: none; }
+
+.mail-menu[aria-label="Sender actions"] { width: 350px; max-height: calc(100vh - 16px); overflow-y: auto; }
+.mail-menu[aria-label="Sender actions"] button { height: auto; min-height: 33px; overflow-wrap: anywhere; }

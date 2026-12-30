@@ -1,0 +1,16 @@
+.mail-menu {
+    margin: 0; padding: 5px; width: 205px; box-sizing: border-box;
+    border: 1px solid var(--menu-line); border-radius: 8px;
+    background: var(--menu-panel); color: var(--menu-ink); box-shadow: 0 5px 18px #0002;
+}
+.mail-menu button {
+    display: flex; align-items: center; gap: 8px; width: 100%; height: 33px;
+    padding: 0 8px; border: 0; border-radius: 6px; background: none;
+    color: inherit; font: 13px "Google Sans Flex", system-ui; text-align: left; cursor: pointer;
+}
+.mail-menu button:not(:disabled):is(:hover, :focus-visible) {
+    background: var(--menu-hover); outline: none;
+}
+.mail-menu button:disabled { opacity: .5; cursor: default; }
+.mail-menu svg { width: 16px; height: 16px; flex: none; pointer-events: none; }
+.mail-menu .destructive { color: light-dark(#ad293a, #ff9da8); }

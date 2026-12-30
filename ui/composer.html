@@ -1,0 +1,717 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'nonce-grapemail-editor'; style-src 'nonce-grapemail-editor'; style-src-attr 'unsafe-inline'; img-src data:; font-src grapemail-font:; form-action 'none'; base-uri 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style nonce="grapemail-editor">
+/* ui-font */
+:root{color-scheme:light;--bg:#fff;--ink:#25252a;--muted:#606068;--accent:color-mix(in srgb,var(--strong) 14%,var(--bg));--strong:#19191c;--toolbar:#f5f5f7;--line:color-mix(in srgb,var(--strong) 17%,var(--bg))}
+:root.dark{color-scheme:dark;--bg:#232327;--ink:#f0f0f3;--muted:#b7b7c0;--accent:color-mix(in srgb,var(--strong) 22%,var(--bg));--strong:#f0f0f3;--toolbar:#2b2b31}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 "Google Sans Flex",system-ui;height:100vh;display:flex;flex-direction:column;overflow:hidden;border:1px solid var(--line);border-radius:8px}
+#toolbar{display:flex; flex:0 0 auto;align-items:center;gap:4px;flex-wrap:wrap;min-height:37px;padding:4px 8px;border-bottom:1px solid var(--line)}
+button,input{font:inherit;color:inherit}
+button{height:27px;padding:0 7px;border:0;border-radius:5px;background:transparent;cursor:pointer}
+button:hover,button[aria-pressed=true]{background:var(--accent)}
+button:disabled{opacity:.55;cursor:default}
+button:focus-visible,input:focus-visible{outline:2px solid var(--strong);outline-offset:-2px}
+button svg{width:16px;height:16px;vertical-align:middle;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.divider{width:1px;height:17px;background:var(--line);margin:0 3px}
+#editor{flex:1;min-height:0;overflow:auto;padding:12px 14px;outline:none;white-space:pre-wrap;overflow-wrap:anywhere}
+#editor:empty:before{content:"Write a message…";color:var(--muted);pointer-events:none}
+#editor blockquote{border-left:2px solid var(--line);margin:0;padding-left:10px;color:var(--muted)}
+#editor p,#editor ul,#editor ol,#editor h2,#editor h3{margin:0 0 8px}
+#link-bar{display:none;gap:5px;padding:5px 8px;background:var(--toolbar);border-bottom:1px solid var(--line)}
+#link-bar.open{display:flex}#link-url{min-width:0;flex:1;background:var(--bg);border:1px solid var(--line);border-radius:5px;padding:2px 6px}
+a{color:var(--strong);text-decoration:underline}
+#editor img{max-width:100%;height:auto;vertical-align:middle}
+#toolbar button[aria-expanded=true]{background:var(--accent)}
+.color-trigger svg .color-indicator{stroke:var(--chosen-color,currentColor);stroke-width:2.4}
+.format-trigger{display:inline-flex;align-items:center;gap:6px;font-size:13px}
+.format-label{display:inline-grid;grid-template-columns:max-content;text-align:left;white-space:nowrap}
+.format-label>span{grid-area:1/1}
+.format-label .format-measure{visibility:hidden}
+.format-trigger svg{width:12px;height:12px;color:var(--muted);flex:none}
+.format-trigger.icon-only{width:48px;justify-content:space-between}
+.format-trigger .picker-icon{width:16px;height:16px;color:inherit}
+.format-options{width:min(168px,calc(100vw - 12px))}
+.format-options button{width:100%;height:auto;min-height:28px;text-align:left;display:flex;align-items:center;justify-content:space-between;gap:8px}
+.format-options button::after{content:"";width:12px;flex:none;font-size:13px}
+.format-options button[aria-checked=true]::after{content:"✓";color:var(--strong)}
+.toolbar-picker{position:fixed;inset:auto;margin:0;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:6px;width:min(222px,calc(100vw - 12px));max-height:calc(100vh - 12px);overflow:auto;box-shadow:0 4px 14px #0003}
+.picker-grid{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:3px}
+.swatch{height:21px;padding:0;border:1px solid var(--line);border-radius:4px;background:var(--swatch)}
+.swatch:hover,.swatch:focus-visible{background:var(--swatch);outline:2px solid var(--strong);outline-offset:1px;z-index:1}
+.custom-color{display:flex;align-items:center;gap:5px;margin-top:7px}
+.custom-color input{width:0;min-width:0;flex:1;padding:2px 5px;border:1px solid var(--line);border-radius:4px;background:var(--bg)}
+.custom-color button{padding:0 5px}
+#mode{margin-inline-start:auto}
+#format-note{margin:0;padding:3px 10px;color:var(--muted);font-size:12px}
+#emoji-picker button{font-size:17px;min-width:0;padding:0}
+</style>
+</head>
+<body>
+<div id="toolbar" role="toolbar" aria-label="Message formatting">
+  <button type="button" data-command="undo" title="Undo (⌘Z)" aria-label="Undo">↶</button>
+  <button type="button" data-command="redo" title="Redo (⇧⌘Z)" aria-label="Redo">↷</button>
+  <i class="divider" aria-hidden="true"></i>
+  <button type="button" id="block" class="format-trigger" aria-label="Text style" aria-haspopup="menu" aria-controls="block-picker" aria-expanded="false" popovertarget="block-picker"><span class="format-label"><span class="format-value">Text</span></span><svg viewBox="0 0 12 12" aria-hidden="true"><path d="m3 4.5 3 3 3-3"/></svg></button>
+  <i class="divider" aria-hidden="true"></i>
+  <button type="button" id="font" class="format-trigger" aria-label="Font" aria-haspopup="menu" aria-controls="font-picker" aria-expanded="false" popovertarget="font-picker"><span class="format-label"><span class="format-value">Font</span></span><svg viewBox="0 0 12 12" aria-hidden="true"><path d="m3 4.5 3 3 3-3"/></svg></button>
+  <button type="button" id="size" class="format-trigger" aria-label="Font size" aria-haspopup="menu" aria-controls="size-picker" aria-expanded="false" popovertarget="size-picker"><span class="format-label"><span class="format-value">Size</span></span><svg viewBox="0 0 12 12" aria-hidden="true"><path d="m3 4.5 3 3 3-3"/></svg></button>
+  <button type="button" data-command="bold" title="Bold (⌘B)" aria-label="Bold" aria-pressed="false"><b>B</b></button>
+  <button type="button" data-command="italic" title="Italic (⌘I)" aria-label="Italic" aria-pressed="false"><i>I</i></button>
+  <button type="button" data-command="underline" title="Underline (⌘U)" aria-label="Underline" aria-pressed="false"><u>U</u></button>
+  <button type="button" data-command="strikeThrough" title="Strikethrough" aria-label="Strikethrough" aria-pressed="false"><s>S</s></button>
+  <button type="button" id="foreground" class="color-trigger" title="Text color" aria-label="Text color" aria-controls="foreground-picker" aria-expanded="false" popovertarget="foreground-picker"><svg aria-hidden="true" viewBox="0 0 16 16"><path d="m4 11 4-9 4 9M5.5 8h5"/><path class="color-indicator" d="M2.5 14h11"/></svg></button>
+  <button type="button" id="highlight" class="color-trigger" title="Highlight color" aria-label="Highlight color" aria-controls="highlight-picker" aria-expanded="false" popovertarget="highlight-picker"><svg aria-hidden="true" viewBox="0 0 16 16"><path d="m9.5 2-6 6 3 3 6-6zM3.5 8l-1 4 4-1"/><path class="color-indicator" d="M2.5 14h11"/></svg></button>
+  <button type="button" id="align" class="format-trigger icon-only" title="Alignment" aria-label="Alignment" aria-haspopup="menu" aria-controls="align-picker" aria-expanded="false" popovertarget="align-picker">
+    <svg class="picker-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 3h12M2 6.3h8M2 9.7h12M2 13h8"/></svg>
+    <svg viewBox="0 0 12 12" aria-hidden="true"><path d="m3 4.5 3 3 3-3"/></svg>
+  </button>
+  <button type="button" id="direction" class="format-trigger icon-only" title="Text direction" aria-label="Text direction" aria-haspopup="menu" aria-controls="direction-picker" aria-expanded="false" popovertarget="direction-picker">
+    <svg class="picker-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M13.5 2H8a2.5 2.5 0 0 0 0 5h1M9 2v8m3-8v8M2 13h11m-2-2 2 2-2 2"/></svg>
+    <svg viewBox="0 0 12 12" aria-hidden="true"><path d="m3 4.5 3 3 3-3"/></svg>
+  </button>
+  <i class="divider" aria-hidden="true"></i>
+  <button type="button" data-command="insertUnorderedList" title="Bulleted list" aria-label="Bulleted list" aria-pressed="false"><svg viewBox="0 0 16 16"><path d="M6 4h8M6 8h8M6 12h8M2 4h.1M2 8h.1M2 12h.1"/></svg></button>
+  <button type="button" data-command="insertOrderedList" title="Numbered list" aria-label="Numbered list" aria-pressed="false"><svg viewBox="0 0 16 16"><path d="M7 4h7M7 8h7M7 12h7M2 2h1v4M2 9c2-2 3 1 1 3l-1 1h3"/></svg></button>
+  <button type="button" data-command="outdent" title="Decrease indent" aria-label="Decrease indent">⇤</button>
+  <button type="button" data-command="indent" title="Increase indent" aria-label="Increase indent">⇥</button>
+  <button type="button" data-command="insertHorizontalRule" title="Insert horizontal line" aria-label="Insert horizontal line">―</button>
+  <button type="button" id="link" title="Insert link" aria-label="Insert link"><svg viewBox="0 0 16 16"><path d="m6 10 4-4m-4-2 1-1a3 3 0 0 1 4 4l-1 1m0 4-1 1a3 3 0 0 1-4-4l1-1"/></svg></button>
+  <button type="button" id="inline-image" title="Insert images in the message body" aria-label="Insert inline images"><svg aria-hidden="true" viewBox="0 0 16 16"><rect x="1.5" y="2" width="13" height="12" rx="2"/><circle cx="5.5" cy="6" r="1"/><path d="m3 12 4-4 2 2 2-2 3 3"/></svg></button>
+  <input type="file" id="image-file" hidden multiple accept="image/png,image/jpeg,image/gif,image/webp">
+  <button type="button" id="emoji" title="Insert emoji" aria-label="Insert emoji" aria-controls="emoji-picker" aria-expanded="false" popovertarget="emoji-picker">☺</button>
+  <button type="button" id="clear-formatting" title="Clear formatting" aria-label="Clear formatting">Tx</button>
+  <button type="button" id="mode" aria-pressed="false">Plain text</button>
+</div>
+<div id="block-picker" class="toolbar-picker format-options" popover role="menu" aria-label="Text style"></div>
+<div id="font-picker" class="toolbar-picker format-options" popover role="menu" aria-label="Font"></div>
+<div id="size-picker" class="toolbar-picker format-options" popover role="menu" aria-label="Font size"></div>
+<div id="align-picker" class="toolbar-picker format-options" popover role="menu" aria-label="Alignment"></div>
+<div id="direction-picker" class="toolbar-picker format-options" popover role="menu" aria-label="Text direction"></div>
+<div id="foreground-picker" class="toolbar-picker" popover aria-label="Text color"></div>
+<div id="highlight-picker" class="toolbar-picker" popover aria-label="Highlight color"></div>
+<div id="emoji-picker" class="toolbar-picker" popover aria-label="Emoji"><div class="picker-grid"></div></div>
+<p id="format-note" role="status" hidden></p>
+<div id="link-bar">
+  <input type="url" id="link-url" aria-label="Link address" placeholder="https://example.com">
+  <button type="button" id="remove-link" hidden>Remove</button>
+  <button type="button" id="apply-link">Apply</button><button type="button" id="cancel-link">Cancel</button>
+</div>
+<div id="editor" contenteditable="true" role="textbox" aria-label="Message body" aria-multiline="true"></div>
+<script nonce="grapemail-editor">
+const editor = document.querySelector("#editor");
+const bar = document.querySelector("#toolbar");
+const linkBar = document.querySelector("#link-bar");
+const linkInput = document.querySelector("#link-url");
+let draft = null;
+let savedRange = null;
+let pendingTypography = null;
+let locked = false;
+let plainMode = false;
+let senderMenuOpen = false;
+const modeButton = document.querySelector("#mode");
+const formatNote = document.querySelector("#format-note");
+const toolbarPickers = ["block", "font", "size", "align", "direction", "foreground", "highlight", "emoji"].map(id => ({
+  trigger: document.getElementById(id),
+  panel: document.getElementById(id + "-picker")
+}));
+const imageFile = document.querySelector("#image-file");
+let pendingImages = Promise.resolve();
+const imageTypes = new Set(["image/png", "image/jpeg", "image/gif", "image/webp"]);
+const MAX_HTML = 5_000_000;
+const MAX_TEXT = 500_000;
+let linkTarget = null;
+const oversizedDrafts = new Map();
+const buttons = [...bar.querySelectorAll("button[data-command]")];
+const formatPickers = [
+  {id: "block", label: "Text", initial: "div", apply: value => format("formatBlock", value),
+    options: [["div", "Text"], ["h2", "Heading"], ["h3", "Subheading"], ["blockquote", "Quote"]]},
+  {id: "font", label: "Font", apply: value => format("fontName", value),
+    options: [["Arial", "Sans Serif"], ["Georgia", "Georgia"], ["Times New Roman", "Serif"],
+      ["Courier New", "Monospace"], ["Verdana", "Verdana"], ["Tahoma", "Tahoma"], ["Trebuchet MS", "Trebuchet"]]},
+  {id: "size", label: "Size", apply: value => format("fontSize", value),
+    options: [["2", "Small", "small"], ["3", "Normal", "medium"], ["4", "Large", "large"], ["6", "Huge", "xx-large"]]},
+  {id: "align", initial: "left", apply: value => format(alignmentCommands[value]),
+    options: [["left", "Left"], ["center", "Center"], ["right", "Right"], ["justify", "Justify"]]},
+  {id: "direction", initial: "ltr", apply: applyTextDirection,
+    options: [["ltr", "Left to right"], ["rtl", "Right to left"]]}
+].map(picker => ({...picker, ...toolbarPickers.find(({trigger}) => trigger.id === picker.id)}));
+
+const alignmentCommands = {
+  left: "justifyLeft", center: "justifyCenter", right: "justifyRight", justify: "justifyFull"
+};
+
+function showFormatChoice({trigger, panel, label, options}, value) {
+  const choice = options.find(([key]) => key.toLowerCase() === value.toLowerCase());
+  const title = trigger.querySelector(".format-value");
+  if (title) title.textContent = choice?.[1] || label;
+  for (const option of panel.querySelectorAll("button")) {
+    option.setAttribute("aria-checked", String(option.value === choice?.[0]));
+  }
+}
+function emit(kind, request) {
+  if (draft === null) return;
+  const html = editor.innerHTML;
+  const plain = editor.innerText;
+  const oversized = html.length > MAX_HTML || plain.length > MAX_TEXT;
+  const message = {kind, draft, request, oversized, plain_mode: plainMode};
+  if (!oversized) Object.assign(message, {html, plain});
+  window.ipc.postMessage(JSON.stringify(message));
+}
+function activeRange() {
+  const selection = window.getSelection();
+  return selection.rangeCount && editor.contains(selection.anchorNode) && editor.contains(selection.focusNode)
+    ? selection.getRangeAt(0).cloneRange() : null;
+}
+function focusEditor(range = savedRange) {
+  editor.focus({preventScroll: true});
+  if (range && editor.contains(range.startContainer) && editor.contains(range.endContainer)) {
+    const selection = window.getSelection();
+    const current = selection.rangeCount ? selection.getRangeAt(0) : null;
+    if (current && current.compareBoundaryPoints(Range.START_TO_START, range) === 0 &&
+        current.compareBoundaryPoints(Range.END_TO_END, range) === 0) return;
+    selection.removeAllRanges();
+    selection.addRange(range);
+  }
+}
+function hasExplicitFontSize(range) {
+  let node = range.startContainer;
+  if (node.nodeType === Node.ELEMENT_NODE) {
+    const offset = range.startOffset;
+    node = (range.collapsed && offset > 0 ? node.childNodes[offset - 1] : node.childNodes[offset]) || node;
+  }
+  for (let element = node.nodeType === Node.ELEMENT_NODE ? node : node.parentElement;
+       element && element !== editor; element = element.parentElement) {
+    if (element.style.fontSize || (element.localName === "font" && element.hasAttribute("size"))) return true;
+  }
+  return false;
+}
+function typographyAtCaret(range) {
+  const position = pendingTypography?.range;
+  if (!position || !range?.collapsed ||
+      position.startContainer !== range.startContainer || position.startOffset !== range.startOffset) {
+    pendingTypography = null;
+  }
+  return pendingTypography;
+}
+function updateToolbar() {
+  const range = activeRange();
+  if (!range) return;
+  const selection = window.getSelection();
+  const node = selection.anchorNode;
+  const block = (node?.nodeType === Node.ELEMENT_NODE ? node : node?.parentElement)?.closest("h2,h3,blockquote");
+  const pending = typographyAtCaret(range);
+  const font = pending?.fontName ?? String(document.queryCommandValue("fontName"))
+    .split(",")[0].trim().replace(/['"]/g, "");
+  // WebKit rounds inherited sizes to legacy HTML values, including 14 px to "Small".
+  const size = pending?.fontSize ?? (hasExplicitFontSize(range) ? String(document.queryCommandValue("fontSize")) : "");
+  showFormatChoice(formatPickers[0], block?.tagName.toLowerCase() || "div");
+  showFormatChoice(formatPickers[1], font);
+  showFormatChoice(formatPickers[2], size);
+  const style = getComputedStyle(selectedParagraph() || editor);
+  let alignment = style.textAlign.replace(/^-webkit-/, "");
+  if (alignment === "start" || alignment === "end") {
+    alignment = (alignment === "start") === (style.direction === "ltr") ? "left" : "right";
+  }
+  showFormatChoice(formatPickers[3], alignment);
+  showFormatChoice(formatPickers[4], style.direction);
+  for (const button of buttons) {
+    if (button.hasAttribute("aria-pressed")) {
+      button.setAttribute("aria-pressed", String(document.queryCommandState(button.dataset.command)));
+    }
+  }
+}
+function format(command, value = null) {
+  if (locked) return;
+  const range = activeRange() || savedRange;
+  const pending = typographyAtCaret(range);
+  focusEditor(range);
+  // The dropdown takes focus, which can clear WebKit's pending typing styles.
+  if (pending?.fontName && command !== "fontName") {
+    document.execCommand("fontName", false, pending.fontName);
+  }
+  if (pending?.fontSize && command !== "fontSize") {
+    document.execCommand("fontSize", false, pending.fontSize);
+  }
+  const applied = document.execCommand(command, false, value);
+  savedRange = activeRange();
+  if (applied && savedRange?.collapsed && (command === "fontSize" || command === "fontName")) {
+    pendingTypography = {...pending, range: savedRange, [command]: value};
+  }
+  updateToolbar();
+  emit("changed");
+}
+function selectCurrentParagraph(range) {
+  const node = range.startContainer;
+  const parent = node.nodeType === Node.ELEMENT_NODE ? node : node.parentElement;
+  const block = parent.closest("div,p,h2,h3,blockquote,li");
+  const paragraph = document.createRange();
+  if (block && block !== editor) {
+    paragraph.selectNodeContents(block);
+    return paragraph;
+  }
+  let child = node === editor ? editor.childNodes[range.startOffset] || editor.lastChild : node;
+  if (!child) return range;
+  while (child.parentNode !== editor) child = child.parentNode;
+  let first = child;
+  let last = child;
+  while (first.previousSibling && first.previousSibling.nodeName !== "BR") first = first.previousSibling;
+  while (last.nextSibling && last.nextSibling.nodeName !== "BR") last = last.nextSibling;
+  paragraph.setStartBefore(first);
+  paragraph.setEndAfter(last);
+  return paragraph;
+}
+function textOffset(range) {
+  const prefix = document.createRange();
+  prefix.selectNodeContents(editor);
+  prefix.setEnd(range.startContainer, range.startOffset);
+  return prefix.toString().length;
+}
+function placeCaret(offset) {
+  const nodes = document.createTreeWalker(editor, NodeFilter.SHOW_TEXT);
+  while (nodes.nextNode()) {
+    const node = nodes.currentNode;
+    if (offset <= node.length) {
+      window.getSelection().collapse(node, offset);
+      return;
+    }
+    offset -= node.length;
+  }
+  window.getSelection().selectAllChildren(editor);
+  window.getSelection().collapseToEnd();
+}
+function clearFormatting() {
+  if (locked || plainMode) return;
+  const range = activeRange() || savedRange;
+  if (!range) return;
+  const caret = range.collapsed ? textOffset(range) : null;
+  focusEditor(range.collapsed ? selectCurrentParagraph(range) : range);
+  pendingTypography = null;
+  document.execCommand("removeFormat", false);
+  const selected = activeRange();
+  if (selected) {
+    const blocks = [...editor.querySelectorAll("h2,h3,blockquote")];
+    const touched = blocks.filter(block => selected.intersectsNode(block));
+    if (touched.length && ![...editor.querySelectorAll("ol,ul")].some(list => selected.intersectsNode(list))) {
+      // WebKit leaves paragraph styles in place after removing inline formatting.
+      if (touched.some(block => block.tagName === "BLOCKQUOTE")) {
+        document.execCommand("outdent", false);
+      }
+      if (touched.some(block => block.tagName === "H2" || block.tagName === "H3")) {
+        document.execCommand("formatBlock", false, "div");
+      }
+    }
+  }
+  if (caret !== null) placeCaret(caret);
+  savedRange = activeRange();
+  updateToolbar();
+  emit("changed");
+}
+document.querySelector("#clear-formatting").onclick = clearFormatting;
+
+function placeToolbarPicker({trigger, panel}) {
+  if (!panel.matches(":popover-open")) return;
+  const anchor = trigger.getBoundingClientRect();
+  const {width, height} = panel.getBoundingClientRect();
+  const gap = 5;
+  const margin = 6;
+  const left = Math.max(margin, Math.min(anchor.left, innerWidth - width - margin));
+  const below = anchor.bottom + gap;
+  const top = below + height <= innerHeight - margin ? below : anchor.top - height - gap;
+  panel.style.left = left + "px";
+  panel.style.top = Math.max(margin, Math.min(top, innerHeight - height - margin)) + "px";
+  panel.style.visibility = "";
+}
+function closeToolbarPickers() {
+  for (const {panel} of toolbarPickers) {
+    if (panel.matches(":popover-open")) panel.hidePopover();
+  }
+}
+for (const picker of toolbarPickers) {
+  const {trigger, panel} = picker;
+  panel.addEventListener("beforetoggle", event => {
+    trigger.setAttribute("aria-expanded", String(event.newState === "open"));
+    if (event.newState === "open") {
+      savedRange = activeRange() || savedRange;
+      panel.style.visibility = "hidden";
+    }
+  });
+  panel.addEventListener("toggle", () => placeToolbarPicker(picker));
+}
+window.addEventListener("resize", () => toolbarPickers.forEach(placeToolbarPicker));
+function pickToolbarValue(panel, apply) {
+  panel.hidePopover();
+  focusEditor(savedRange);
+  apply();
+}
+
+function hideLink() {
+  linkBar.classList.remove("open");
+  linkInput.setCustomValidity("");
+  linkTarget = null;
+}
+function reportFormatIssue(message) {
+  formatNote.textContent = message;
+  formatNote.hidden = message === "";
+}
+function writePlain(text) {
+  editor.replaceChildren();
+  for (const [index, line] of text.split("\n").entries()) {
+    if (index) editor.append(document.createElement("br"));
+    editor.append(document.createTextNode(line));
+  }
+}
+function applyEditorState() {
+  editor.contentEditable = locked ? "false" : plainMode ? "plaintext-only" : "true";
+  for (const control of bar.querySelectorAll("button,input")) {
+    control.disabled = locked || (plainMode && control !== modeButton && !["undo", "redo"].includes(control.dataset.command));
+  }
+  modeButton.setAttribute("aria-pressed", String(plainMode));
+  modeButton.textContent = plainMode ? "Rich text" : "Plain text";
+}
+modeButton.onclick = () => {
+  if (locked) return;
+  plainMode = !plainMode;
+  if (plainMode) {
+    writePlain(editor.innerText);
+    savedRange = null;
+    pendingTypography = null;
+    hideLink();
+    closeToolbarPickers();
+  }
+  applyEditorState();
+  focusEditor();
+  emit("changed");
+};
+bar.addEventListener("pointerdown", event => {
+  const range = activeRange();
+  if (range) savedRange = range;
+  if (event.target.closest("button:not([popovertarget])")) event.preventDefault();
+});
+for (const button of buttons) button.onclick = () => format(button.dataset.command);
+for (const picker of formatPickers) {
+  const {trigger, panel, apply, label: placeholder, options} = picker;
+  const labelBox = trigger.querySelector(".format-label");
+  if (labelBox) {
+    // Stack the labels in one grid cell so the widest label always sets the width.
+    for (const label of [placeholder, ...options.map(([, label]) => label)]) {
+      const measure = document.createElement("span");
+      measure.className = "format-measure";
+      measure.setAttribute("aria-hidden", "true");
+      measure.textContent = label;
+      labelBox.append(measure);
+    }
+  }
+  for (const [value, label, previewSize] of options) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.value = value;
+    button.setAttribute("role", "menuitemradio");
+    button.textContent = label;
+    if (picker.id === "font") button.style.fontFamily = value;
+    if (previewSize) button.style.fontSize = previewSize;
+    button.onclick = () => {
+      pickToolbarValue(panel, () => apply(value));
+      showFormatChoice(picker, value);
+    };
+    panel.append(button);
+  }
+  showFormatChoice(picker, picker.initial || "");
+  panel.addEventListener("toggle", () => {
+    if (!panel.matches(":popover-open")) return;
+    const current = panel.querySelector('[aria-checked="true"]') || panel.firstElementChild;
+    current.focus({preventScroll: true});
+  });
+  panel.addEventListener("keydown", event => {
+    const items = [...panel.children];
+    const index = items.indexOf(document.activeElement);
+    const step = event.key === "ArrowDown" ? 1 : -1;
+    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+      event.preventDefault();
+      items[(index + step + items.length) % items.length].focus();
+    } else if (event.key === "Home" || event.key === "End") {
+      event.preventDefault();
+      items[event.key === "Home" ? 0 : items.length - 1].focus();
+    } else if (event.key === "Escape") {
+      event.preventDefault();
+      panel.hidePopover();
+      trigger.focus({preventScroll: true});
+    }
+  });
+}
+const palette = [
+  ["Black","#202124"], ["Dark gray","#5f6368"], ["Gray","#9aa0a6"], ["White","#ffffff"],
+  ["Red","#b3261e"], ["Orange","#c05300"], ["Yellow","#e3b930"], ["Green","#217145"],
+  ["Teal","#007b83"], ["Blue","#1756b3"], ["Indigo","#4648a9"], ["Purple","#7039a1"],
+  ["Pink","#a92964"], ["Brown","#815334"], ["Navy","#16365d"], ["Olive","#66761d"],
+  ["Light pink","#fbd9e6"], ["Light orange","#ffe5ce"], ["Light yellow","#fff29a"], ["Light green","#ccedce"],
+  ["Light teal","#c4efed"], ["Light blue","#d5e8ff"], ["Lavender","#e7dcff"], ["Light gray","#e5e7eb"]
+];
+for (const [id, command] of [["foreground", "foreColor"], ["highlight", "hiliteColor"]]) {
+  const {trigger, panel} = toolbarPickers.find(picker => picker.trigger.id === id);
+  const grid = document.createElement("div");
+  grid.className = "picker-grid";
+  const choose = value => {
+    trigger.style.setProperty("--chosen-color", value);
+    pickToolbarValue(panel, () => format(command, value));
+  };
+  for (const [name, color] of palette) {
+    const swatch = document.createElement("button");
+    swatch.type = "button";
+    swatch.className = "swatch";
+    swatch.title = name;
+    swatch.setAttribute("aria-label", name);
+    swatch.style.setProperty("--swatch", color);
+    swatch.onclick = () => choose(color);
+    grid.append(swatch);
+  }
+  const form = document.createElement("form");
+  form.className = "custom-color";
+  const input = document.createElement("input");
+  input.placeholder = "#RRGGBB";
+  input.setAttribute("aria-label", "Custom hex color");
+  input.pattern = "#?[0-9a-fA-F]{6}";
+  input.required = true;
+  const apply = document.createElement("button");
+  apply.type = "submit";
+  apply.textContent = "Apply";
+  form.append(input, apply);
+  form.onsubmit = event => {
+    event.preventDefault();
+    const value = input.value.trim();
+    choose(value.startsWith("#") ? value : "#" + value);
+  };
+  panel.append(grid, form);
+}
+function selectedParagraph() {
+  const node = window.getSelection().anchorNode;
+  return (node?.nodeType === Node.ELEMENT_NODE ? node : node?.parentElement)?.closest("div,p,h2,h3,blockquote,li");
+}
+function applyTextDirection(direction) {
+  let block = selectedParagraph();
+  if (!block || block === editor) {
+    document.execCommand("formatBlock", false, "div");
+    block = selectedParagraph();
+  }
+  if (block && block !== editor) block.dir = direction;
+  savedRange = activeRange();
+  updateToolbar();
+  emit("changed");
+}
+function openLink() {
+  if (locked || plainMode) return;
+  savedRange = activeRange() || savedRange;
+  const node = savedRange?.startContainer;
+  linkTarget = (node?.nodeType === Node.ELEMENT_NODE ? node : node?.parentElement)?.closest("a");
+  linkInput.value = linkTarget?.getAttribute("href") || "";
+  document.querySelector("#remove-link").hidden = !linkTarget;
+  linkBar.classList.add("open");
+  linkInput.focus();
+}
+document.querySelector("#link").onclick = openLink;
+function applyLink() {
+  let url;
+  try { url = new URL(linkInput.value.trim()); } catch (_) {}
+  if (!url || !["https:", "http:", "mailto:"].includes(url.protocol)) {
+    linkInput.setCustomValidity("Enter an https, http, or mailto address.");
+    linkInput.reportValidity();
+    return;
+  }
+  focusEditor(savedRange);
+  if (linkTarget) {
+    linkTarget.href = url.href;
+    emit("changed");
+  } else if (window.getSelection().isCollapsed) {
+    const anchor = document.createElement("a");
+    anchor.href = url.href;
+    anchor.textContent = url.href;
+    format("insertHTML", anchor.outerHTML);
+  } else {
+    format("createLink", url.href);
+  }
+  hideLink();
+}
+document.querySelector("#apply-link").onclick = applyLink;
+document.querySelector("#remove-link").onclick = () => {
+  focusEditor(savedRange);
+  format("unlink");
+  hideLink();
+};
+document.querySelector("#cancel-link").onclick = () => { hideLink(); focusEditor(); };
+linkInput.oninput = () => linkInput.setCustomValidity("");
+linkInput.onkeydown = event => {
+  if (event.key === "Enter") { event.preventDefault(); applyLink(); }
+  if (event.key === "Escape") { event.preventDefault(); hideLink(); focusEditor(); }
+};
+document.addEventListener("keydown", event => {
+  if (!event.isTrusted || event.isComposing || event.repeat || !event.metaKey ||
+      event.ctrlKey || event.altKey || draft === null || locked || event.target === linkInput) return;
+  if (event.key === "Enter" && !event.shiftKey) {
+    event.preventDefault();
+    window.ipc.postMessage(JSON.stringify({kind:"send-shortcut", draft}));
+  }
+  if (event.key.toLowerCase() === "k" && !event.shiftKey && !plainMode) {
+    event.preventDefault();
+    openLink();
+  }
+});
+editor.addEventListener("input", () => { savedRange = activeRange(); updateToolbar(); emit("changed"); });
+document.addEventListener("selectionchange", updateToolbar);
+
+const pastedTags = new Set("a b blockquote br div em font h2 h3 hr i li ol p s span strike strong sub sup u ul".split(" "));
+const pastedStyles = ["background-color", "color", "direction", "font-family", "font-size", "font-style", "font-weight", "margin-left", "margin-right", "text-align", "text-decoration", "text-decoration-line", "vertical-align", "white-space"];
+function cleanPaste(html) {
+  const source = document.createElement("template");
+  source.innerHTML = html;
+  function copy(node) {
+    if (node.nodeType === Node.TEXT_NODE) return document.createTextNode(node.textContent);
+    if (node.nodeType !== Node.ELEMENT_NODE || ["style", "script", "template", "noscript"].includes(node.localName)) return null;
+    const result = pastedTags.has(node.localName) ? document.createElement(node.localName) : document.createDocumentFragment();
+    if (result.nodeType === Node.ELEMENT_NODE) {
+      for (const property of pastedStyles) {
+        const value = node.style?.getPropertyValue(property);
+        if (value) result.style.setProperty(property, value);
+      }
+      for (const attribute of (node.localName === "font" ? ["color", "face", "size"] : ["dir", "align"])) {
+        if (node.hasAttribute(attribute)) result.setAttribute(attribute, node.getAttribute(attribute));
+      }
+      if (node.localName === "a") {
+        try {
+          const url = new URL(node.getAttribute("href"));
+          if (["https:", "http:", "mailto:"].includes(url.protocol)) result.href = url.href;
+        } catch (_) {}
+      }
+    }
+    for (const child of node.childNodes) {
+      const safe = copy(child);
+      if (safe) result.append(safe);
+    }
+    return result;
+  }
+  const sanitized = document.createElement("div");
+  for (const child of source.content.childNodes) {
+    const safe = copy(child);
+    if (safe) sanitized.append(safe);
+  }
+  return sanitized.innerHTML;
+}
+async function insertImage(file) {
+  if (!file || locked || plainMode) return;
+  if (!imageTypes.has(file.type) || file.size > 2_000_000) {
+    reportFormatIssue("Choose a PNG, JPEG, GIF, or WebP image under 2 MB.");
+    return;
+  }
+  const originalDraft = draft;
+  const originalRange = activeRange() || savedRange;
+  const data = await new Promise(resolve => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = () => resolve(null);
+    reader.readAsDataURL(file);
+  });
+  if (draft !== originalDraft || locked || plainMode) return;
+  if (!data || data.length + editor.innerHTML.length > MAX_HTML) {
+    reportFormatIssue("Could not insert the image. Try a smaller file.");
+    return;
+  }
+  const picture = document.createElement("img");
+  picture.src = data;
+  picture.alt = file.name;
+  try {
+    await picture.decode();
+  } catch (_) {
+    if (draft === originalDraft) reportFormatIssue("Could not read the selected image.");
+    return;
+  }
+  if (draft !== originalDraft || locked || plainMode) return;
+  picture.width = Math.min(picture.naturalWidth, 650);
+  focusEditor(originalRange);
+  reportFormatIssue("");
+  format("insertHTML", picture.outerHTML);
+}
+function insertImages(files) {
+  const originalDraft = draft;
+  pendingImages = pendingImages.then(async () => {
+    for (const file of files) {
+      if (draft !== originalDraft || locked || plainMode) break;
+      await insertImage(file);
+    }
+  }).catch(() => {
+    if (draft === originalDraft) reportFormatIssue("Could not read the selected image.");
+  });
+}
+document.querySelector("#inline-image").onclick = () => imageFile.click();
+imageFile.onchange = () => {
+  insertImages([...imageFile.files]);
+  imageFile.value = "";
+};
+const emojiPicker = document.querySelector("#emoji-picker");
+for (const emoji of ["😀","😊","😂","🙂","😉","😍","🤔","😅","😎","🎉","👍","🙌","🙏","💜","❤️","✅","✨","🔥","👋","📌","💡","📅","🚀","🍇"]) {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.textContent = emoji;
+  button.onclick = () => pickToolbarValue(emojiPicker, () => format("insertText", emoji));
+  emojiPicker.querySelector(".picker-grid").append(button);
+}
+editor.addEventListener("paste", event => {
+  event.preventDefault();
+  if (locked) return;
+  const image = [...event.clipboardData.files].find(file => imageTypes.has(file.type));
+  const html = event.clipboardData.getData("text/html");
+  if (image && !plainMode) insertImages([image]);
+  else if (html && !plainMode) format("insertHTML", cleanPaste(html));
+  else format("insertText", event.clipboardData.getData("text/plain"));
+});
+editor.addEventListener("drop", event => event.preventDefault());
+editor.addEventListener("click", event => {
+  if (event.target.closest("a")) event.preventDefault();
+});
+window.setDraft = (id, text, html, plain, parked) => {
+  // Keep large bodies locally when they exceed the IPC message limit.
+  if (parked.includes(draft) && (editor.innerHTML.length > MAX_HTML || editor.innerText.length > MAX_TEXT)) {
+    oversizedDrafts.set(draft, editor.innerHTML);
+  }
+  html = oversizedDrafts.get(id) ?? html;
+  for (const key of oversizedDrafts.keys()) {
+    if (!parked.includes(key)) oversizedDrafts.delete(key);
+  }
+  draft = id;
+  plainMode = plain;
+  hideLink();
+  reportFormatIssue("");
+  closeToolbarPickers();
+  for (const picker of formatPickers) showFormatChoice(picker, picker.initial || "");
+  savedRange = null;
+  pendingTypography = null;
+  // A new editing host also drops the previous draft's undo history.
+  editor.contentEditable = "false";
+  if (html !== null && !plainMode) editor.innerHTML = html;
+  else writePlain(text);
+  applyEditorState();
+  document.execCommand("styleWithCSS", false, true);
+};
+window.setEditorAppearance = (dark, sending, strong, toolbar, senderMenuVisible) => {
+  senderMenuOpen = senderMenuVisible;
+  document.documentElement.classList.toggle("dark", dark);
+  document.documentElement.style.setProperty("--strong", strong);
+  document.documentElement.style.setProperty("--toolbar", toolbar);
+  locked = sending;
+  applyEditorState();
+  if (locked) { hideLink(); closeToolbarPickers(); }
+};
+window.captureDraft = async (id, request) => {
+  if (id !== draft) return;
+  await pendingImages;
+  if (id === draft) emit("send", request);
+};
+document.addEventListener("pointerdown", () => {
+  if (senderMenuOpen) window.ipc.postMessage(JSON.stringify({kind:"editor-click"}));
+}, {capture:true});
+window.ipc.postMessage(JSON.stringify({kind:"ready"}));
+</script>
+</body>
+</html>

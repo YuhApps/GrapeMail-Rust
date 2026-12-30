@@ -1,0 +1,14 @@
+/target/
+.DS_Store
+
+# Local credentials and signing files
+.env
+.env.*
+!.env.example
+google-oauth.json
+client_secret*.json
+*.p8
+*.p12
+*.pfx
+*.mobileprovision
+*.provisionprofile
